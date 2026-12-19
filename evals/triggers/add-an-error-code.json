@@ -1,0 +1,22 @@
+[
+  {"query": "add an error code for a duplicate host to our yardarm tool", "should_trigger": true},
+  {"query": "cfgcheck should report a port of 0 with its own code. add it", "should_trigger": true},
+  {"query": "CheckCatalog says: Finding ends in a full stop. fix the code", "should_trigger": true},
+  {"query": "the yardarm golden test says docs/codes.md is out of date after I changed a template", "should_trigger": true},
+  {"query": "give the unknown-section finding a did you mean suggestion", "should_trigger": true},
+  {"query": "our yardarm tool should say expected ']' when a list is not closed, with the literal to write", "should_trigger": true},
+  {"query": "Catalog.Problems reports: Write names suggestion, which Advice[0] does not use", "should_trigger": true},
+  {"query": "add a new finding to the Go tool's catalog for a value that is out of range, and a planted slip test for it", "should_trigger": true},
+  {"query": "improve the advice of the missing-key code in conf/codes.go", "should_trigger": true},
+  {"query": "which kind should a new yardarm code have when the network is down: input or unavailable?", "should_trigger": true},
+  {"query": "set up yardarm in a new Go CLI from scratch", "should_trigger": false},
+  {"query": "cfgcheck printed unknown key prot in [server]; did you mean port? fix my config", "should_trigger": false},
+  {"query": "add a custom error type to this Python library", "should_trigger": false},
+  {"query": "add an HTTP 409 status code to the conflict response of the users API", "should_trigger": false},
+  {"query": "add a log line when the cache misses", "should_trigger": false},
+  {"query": "TestTestdata fails because the expected stderr has a typo in the test itself", "should_trigger": false},
+  {"query": "add a new key, server.timeout, to app.conf", "should_trigger": false},
+  {"query": "rustc says error[E0382]: borrow of moved value. explain it", "should_trigger": false},
+  {"query": "add a throwline row for git push rejected", "should_trigger": false},
+  {"query": "add an exit code to my bash script when the backup fails", "should_trigger": false}
+]

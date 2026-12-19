@@ -1,0 +1,6 @@
+interface:
+  display_name: "Add an error code"
+  short_description: "Add one yardarm error code"
+  default_prompt: "Add an error code to this yardarm tool for this mistake, with advice that a planted-slip test proves."
+policy:
+  allow_implicit_invocation: true

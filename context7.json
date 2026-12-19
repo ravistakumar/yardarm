@@ -1,0 +1,16 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "yardarm",
+  "description": "Go library for command-line tools and MCP servers whose user is an agent: one report per run as text and JSON, findings with stable codes and the literal to write, lines of at most 200 bytes, and four exit statuses the last line agrees with. Standard library only.",
+  "folders": ["docs", "skills", "examples"],
+  "excludeFolders": ["testdata", "evals", "scripts", ".github"],
+  "rules": [
+    "Install with: go get github.com/ravistakumar/yardarm (Go 1.25 or later; standard library only).",
+    "Declare each code once with Catalog.Add: ID, Kind, Finding and Advice templates, Write, Means, Fix and Example. Never rename a code or reuse its ID.",
+    "Make findings with Code.At(place, \"field\", value, ...), never by hand, and add them with Report.Add; pass other errors to Report.AddError.",
+    "End main with os.Exit(yardarm.Run(tool, os.Stdout, os.Stderr, func(r *yardarm.Report) { ... })), and set r.JSON from the tool's own --json flag.",
+    "Exit statuses: 0 done; 1 refused (kinds input and conflict); 2 usage error (kind usage); 3 could not tell (kinds limit, unavailable and internal). A limit never gives 1.",
+    "Advice that offers a literal reads \"did you mean {x}?\" or \"expected '{x}'\", and Write names the field x, so a program can apply it from the JSON.",
+    "Test a tool with the yardtest package: CheckCatalog, CheckArgSlips, CheckFileSlips, CheckAdvice and CheckLimits; keep generated pages current with yardtest.Golden and make gen."
+  ]
+}

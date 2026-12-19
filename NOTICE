@@ -1,0 +1,37 @@
+yardarm
+Copyright 2026 Ravi Subedi
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Ideas from Rattle
+
+yardarm takes ideas, and no text or code, from Rattle (https://github.com/anthropics/rattle), a
+research preview published on 2026-12-17 under the Apache License, Version 2.0, and from its proof
+checker AnTT, which treats an AI agent as its main user and measures that user's experience. The
+ideas: one report with two renderings, text and JSON; refusals as data with stable codes; the
+finding kept apart from the advice; the kind, the place and the remedy within the first 200 bytes;
+an exit status of its own for "could not tell", so a limit never reads as wrong input; advice tried
+by tests before it ships, with the literal to write as data; and a codes page generated from the
+source and checked so that it cannot drift. docs/design.md says how yardarm applies each one.
+yardarm is an independent project; the authors of Rattle have not reviewed or endorsed it.
+
+Files adapted from throwline
+
+Parts of this product are adapted from throwline (https://github.com/ravistakumar/throwline),
+Copyright 2026 Ravi Subedi, licensed under the Apache License, Version 2.0:
+
+- scripts/links.sh: the Markdown link and anchor checker, from throwline scripts/links.sh; its
+  header comment says so.
+- Makefile: the layout, the header comment and the fmt-check and vulncheck targets, from throwline
+  Makefile.
+- .github/workflows/ci.yml and .github/workflows/release.yml: the jobs, the checks of the tag and
+  the CHANGELOG.md section, and the draft release, from throwline's workflows of the same names.
+- .github/dependabot.yml, .github/pull_request_template.md and .github/ISSUE_TEMPLATE/ (config.yml,
+  bug_report.yml, feature_request.yml, and misleading_message.yml from wrong_hint.yml): from
+  throwline's files of the same names.
+- docs/releasing.md: the release procedure, from throwline docs/releasing.md, without the archives.
+- AGENTS.md, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, llms.txt and context7.json: the
+  structure and some sentences, from throwline's files of the same names.
+- CODE_OF_CONDUCT.md: from throwline CODE_OF_CONDUCT.md, which is adapted from the Contributor
+  Covenant, version 2.1 (https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+- README.md: the order of the first screen and of the sections, from throwline README.md.

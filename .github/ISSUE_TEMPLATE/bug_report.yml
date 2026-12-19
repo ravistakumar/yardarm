@@ -1,0 +1,46 @@
+name: Bug report
+description: The kit, yardtest or the example did something it should not, or did not do something it should (for a message that misled an agent, use that form).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. If this is a security problem, stop here and report it
+        privately instead (see SECURITY.md).
+
+        Command output can hold tokens, paths and other private text. Remove them before you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest Go program or test that shows it, or the cfgcheck command and the file it read.
+      render: go
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What was printed on stdout and on stderr, and the exit status (`echo $?`). For a test, the `go test -v` output.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: yardarm version or commit
+      description: The version in your go.mod, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Go version and system
+      description: The output of `go version`, and the operating system and its version.
+    validations:
+      required: true

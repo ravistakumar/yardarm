@@ -1,0 +1,26 @@
+# yardarm
+
+> A Go library that gives a command-line tool or an MCP server whose user is an agent its reporting layer: one report per run, as text on stderr or JSON on stdout; findings with a kind, a stable code, a place and the literal to write; lines of at most 200 bytes; and four exit statuses (0 done, 1 refused, 2 usage error, 3 could not tell) that the last line always agrees with. Standard library only; it parses no flags itself.
+
+Install: `go get github.com/ravistakumar/yardarm` (Go 1.25 or later). Use: declare each code once with `yardarm.NewCatalog("tool").Add(yardarm.Code{...})`, then end `main` with `os.Exit(yardarm.Run(tool, os.Stdout, os.Stderr, func(r *yardarm.Report) { ... r.Add(code.At(place, "field", value)) }))`. Test a tool with the package `github.com/ravistakumar/yardarm/yardtest`.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/ravistakumar/yardarm/main/README.md): what it is, a tool with one code, the exit statuses, status
+- [Format](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/format.md): the finding line, the cut line, the last line, the JSON form, kinds and statuses, templates, places and the literal to write
+- [Design](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/design.md): the rules and why each exists
+- [Testing](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/testing.md): yardtest, its checks and their summary lines
+- [Codes](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/codes.md): the kit's own codes, one heading per code (generated)
+- [MCP](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/mcp.md): the report as an MCP tool result
+- [Cobra](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/cobra.md): the kit beside Cobra
+
+## Skills
+
+- [report-errors-for-agents](https://raw.githubusercontent.com/ravistakumar/yardarm/main/skills/report-errors-for-agents/SKILL.md): adopt yardarm in a Go CLI or MCP server, with the yardtest checks
+- [add-an-error-code](https://raw.githubusercontent.com/ravistakumar/yardarm/main/skills/add-an-error-code/SKILL.md): add or change one error code, test first, and regenerate the codes page and skill
+
+## Optional
+
+- [The example](https://raw.githubusercontent.com/ravistakumar/yardarm/main/examples/cfgcheck/README.md): cfgcheck, a checker for .conf files built with the kit
+- [slipcatch](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/slipcatch.md): what yardtest shares with slipcatch, and where it differs
+- [Contributing](https://raw.githubusercontent.com/ravistakumar/yardarm/main/CONTRIBUTING.md): adding a code, reporting a message that misled an agent

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Report errors for agents"
+  short_description: "Adopt yardarm in a Go tool"
+  default_prompt: "Make this Go command-line tool report its errors with yardarm: stable codes, --json, exit statuses 0 to 3, and yardtest checks."
+policy:
+  allow_implicit_invocation: true

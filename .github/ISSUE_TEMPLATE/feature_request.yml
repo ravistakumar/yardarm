@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a change to what the kit or yardtest does.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What your tool, or the agent that uses it, is trying to do, and where yardarm falls short. The problem before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it would look, in Go or in the output a tool prints.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today instead
+  - type: checkboxes
+    id: fit
+    attributes:
+      label: Fit
+      description: yardarm stays small on purpose. These help a proposal land.
+      options:
+        - label: It keeps the promises in docs/design.md and the format in docs/format.md, or says which one it changes and why.
+        - label: It needs nothing outside the Go standard library in the root module.
+        - label: It renames no code and gives no code a new meaning.

@@ -1,0 +1,74 @@
+name: A message that misled an agent
+description: A tool built with yardarm (or the example, cfgcheck) printed something that led an agent to the wrong next step.
+labels: [misleading-message]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An agent acts on what it reads, often on the first line alone, so a misleading message costs more
+        than a missing one. Thank you for reporting it.
+
+        If the tool is not yardarm's example, say which tool it is; the fault may be in the tool's own codes
+        rather than in the kit.
+
+        Command output can hold tokens, paths and other private text. Remove them before you paste.
+  - type: textarea
+    id: printed
+    attributes:
+      label: What the tool printed
+      description: Its whole output, stdout and stderr, as the agent saw it. With `--json`, the JSON report too.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: exit
+    attributes:
+      label: The exit status
+      placeholder: "1"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command that ran
+      description: The whole command line, and the input file if there was one (or a small file that gives the same output).
+    validations:
+      required: true
+  - type: textarea
+    id: next
+    attributes:
+      label: What the agent did next
+      description: The next command or edit the agent made after reading the output, and what came of it.
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What it should have said
+      description: The finding, the advice or the last line you would have wanted, and why it would have led to the right step.
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What misled the agent
+      options:
+        - "The finding: it named the wrong thing or the wrong place"
+        - "The advice or the value to write: following it did not fix the input"
+        - "The status: the last line or the exit status read as a pass, or as a refusal, when it was not"
+        - "A cut: what mattered was cut or left out of the text"
+        - "Something else (say above)"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tool and yardarm versions
+      description: The tool's version, and the yardarm version in its go.mod.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: The agent
+      description: The coding agent and its version, if you know them.

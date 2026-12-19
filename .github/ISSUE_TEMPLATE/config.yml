@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/ravistakumar/yardarm/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue. See SECURITY.md.
+  - name: Read the report format
+    url: https://github.com/ravistakumar/yardarm/blob/main/docs/format.md
+    about: The finding line, the last line, the JSON form and the exit statuses, before you report a wrong one.

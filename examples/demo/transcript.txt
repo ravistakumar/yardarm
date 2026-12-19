@@ -1,0 +1,106 @@
+
+Step 1: a slip on the command line
+Before: a tool whose flags use the standard flag package's defaults.
+
+$ stdcheck check --jsno app.conf
+flag provided but not defined: -jsno
+Usage of check:
+  -json
+    	print the report as JSON
+  -max-bytes N
+    	read at most N bytes of each file (default 1048576)
+(exit 2)
+After: cfgcheck, built with yardarm.
+
+$ cfgcheck check --jsno app.conf
+cfgcheck: usage: unknown flag --jsno; did you mean --json? [unknown-flag]
+cfgcheck: usage error: 1 finding; first: unknown-flag (exit 2)
+(exit 2)
+
+Step 2: the same slip, with --json beside it
+The run still answers in JSON. write is the literal to type; place.arg is where.
+
+$ cfgcheck check --jsno --json app.conf
+{
+  "schema": 1,
+  "tool": "cfgcheck",
+  "version": "devel",
+  "command": "check",
+  "status": "usage",
+  "exit": 2,
+  "last_line": "cfgcheck: usage error: 1 finding; first: unknown-flag (exit 2)",
+  "findings": [
+    {
+      "kind": "usage",
+      "code": "unknown-flag",
+      "place": {
+        "arg": 2
+      },
+      "finding": "unknown flag --jsno",
+      "advice": "did you mean --json?",
+      "write": "--json",
+      "fields": {
+        "flag": "--jsno",
+        "flags": [
+          "--json",
+          "--max-bytes"
+        ],
+        "suggestion": "--json"
+      }
+    }
+  ]
+}
+(exit 2)
+
+Step 3: a slip in the file
+
+$ cat app.conf
+# the service's settings
+[server]
+host = "example.com"
+prot = 8080
+
+[log]
+level = "info"
+
+$ cfgcheck check app.conf
+app.conf:4:1: input: unknown key prot in [server]; did you mean port? [unknown-key]
+cfgcheck: refused: 1 finding; first: unknown-key (exit 1)
+(exit 1)
+
+Step 4: the fix
+An agent that reads JSON takes the place and the write value:
+
+$ cfgcheck check --json app.conf | grep -E '"(line|column|length|write)"'
+        "line": 4,
+        "column": 1,
+        "length": 4
+      "write": "port",
+It writes port over the 4 bytes at line 4, column 1:
+
+$ awk -v l=4 -v c=1 -v n=4 -v w=port 'NR == l { $0 = substr($0, 1, c - 1) w substr($0, c + n) } 1' app.conf > fixed.conf && mv fixed.conf app.conf
+
+$ cfgcheck check app.conf
+cfgcheck: done: 1 file, 2 sections, 3 keys (exit 0)
+(exit 0)
+
+Step 5: a limit
+A limit too small to read the whole file: cfgcheck cannot tell, and says so.
+
+$ cfgcheck check --max-bytes 30 app.conf
+app.conf: limit: size limit reached before all of the input was read; raise the limit of 30 bytes with --max-bytes [size-limit]
+cfgcheck: could not tell: size-limit; nothing was found wrong (exit 3)
+(exit 3)
+
+Step 6: the codes page
+In the checkout, every code has an entry in a page generated from the source:
+
+$ grep -F '[unknown-key](' examples/cfgcheck/docs/codes.md
+| [unknown-key](#unknown-key) | input | 1 | `unknown key {key} in [{section}]` |
+
+What happened
+- A slip on the command line got a finding with the literal to write, not a page of flags.
+- A slip in the file got FILE:LINE:COL, the finding and the advice on one line.
+- Applying the write value at the place fixed it: done, exit 0.
+- A limit is exit 3, "could not tell": never a refusal, never a pass.
+- Every last line names its exit status, and the JSON says the same.

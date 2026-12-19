@@ -1,0 +1,8 @@
+# local working files, never published
+.superpowers/
+LAUNCH.md
+RELEASE_NOTES_*.md
+/bin/
+/dist/
+.DS_Store
+.claude/

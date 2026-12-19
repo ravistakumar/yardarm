@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # The workflows pin each action to a commit; this keeps the pins current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+  # The root module uses the standard library only. The Cobra example is a module of its own, and
+  # the one place with modules to update: cobra and its dependencies, checked by its go.sum.
+  - package-ecosystem: gomod
+    directory: /examples/cobra
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: deps

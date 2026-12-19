@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # make check on each system: gofmt, vet, the tests (the example's slip, limit and advice checks
+  # among them), the build of the example, and the generated files current. Then the demo
+  # transcript and the links in the Markdown files.
+  check:
+    name: make check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Go 1.27 is the version this was verified with: make check, the generated files and the
+      # demo transcript. Some tests also pin the error texts of Go's flag package. Raise this when
+      # they are verified with a newer Go; oldest-go below covers the go line in go.mod.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          # No go.sum in the root module (standard library only), so there is nothing to cache.
+          cache: false
+      - name: Go version
+        run: go version
+      - name: Check that go.mod is tidy and has no requirements
+        run: |
+          GOTOOLCHAIN=local go mod tidy
+          git diff --exit-code -- go.mod
+          test ! -e go.sum || { echo "the root module uses the standard library only; go.sum must not exist."; exit 1; }
+          if grep -q '^require' go.mod; then echo "the root module uses the standard library only; go.mod must not require a module."; exit 1; fi
+      - name: make check
+        run: make check
+      # The demo in examples/demo must still run and print exactly transcript.txt, on both systems.
+      - name: Demo transcript
+        run: make demo-check
+      - name: Links in the Markdown files
+        run: sh scripts/links.sh
+
+  # The oldest Go the module supports (the go line in go.mod): build, vet, and the tests with the
+  # race detector.
+  oldest-go:
+    name: Build and race tests (Go from go.mod)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build and vet
+        run: |
+          go version
+          make build vet
+      - name: Tests with the race detector
+        run: GOTOOLCHAIN=local go test -race ./...
+
+  # Known vulnerabilities reachable from the code, in the standard library of the newest Go.
+  # govulncheck is pinned by version; the Go checksum database verifies the module it downloads.
+  vulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+      - name: govulncheck (the Cobra example, the only third-party code)
+        working-directory: examples/cobra
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The Cobra example, a module of its own in examples/cobra: vet, tests and build. This is the one
+  # job that downloads modules: cobra and its dependencies, checked by the go.sum in examples/cobra.
+  cobra:
+    name: Cobra example
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: make cobra
+        run: make cobra

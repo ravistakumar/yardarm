@@ -1,0 +1,22 @@
+[
+  {"query": "make the errors of my Go CLI easier for coding agents to act on", "should_trigger": true},
+  {"query": "add yardarm to this Go command-line tool", "should_trigger": true},
+  {"query": "my Go tool exits 1 for everything. I want 0 done, 1 refused, 2 usage error, 3 could not tell", "should_trigger": true},
+  {"query": "give our Go linter stable error codes and a --json report that agents can parse", "should_trigger": true},
+  {"query": "when a flag is mistyped, the Go flag package prints the whole usage. make it say did you mean --json instead", "should_trigger": true},
+  {"query": "our MCP server written in Go should return findings with codes and isError like the CLI does", "should_trigger": true},
+  {"query": "set up yardtest checks for planted slips in this Go tool's arguments and config files", "should_trigger": true},
+  {"query": "generate a codes page and an Agent Skill from the errors my Go CLI can report", "should_trigger": true},
+  {"query": "wire yardarm into the Cobra commands of this Go program", "should_trigger": true},
+  {"query": "agents keep misreading our Go tool's error output. every message should say where the problem is and what to write instead", "should_trigger": true},
+  {"query": "add one more error code, duplicate-host, to our yardarm tool", "should_trigger": false},
+  {"query": "cfgcheck refused my app.conf with unknown-key. fix the file", "should_trigger": false},
+  {"query": "make the error messages of my Python click CLI clearer", "should_trigger": false},
+  {"query": "set up structured JSON logging with slog in this Go service", "should_trigger": false},
+  {"query": "go test fails in TestParseHeader with got 3 want 4", "should_trigger": false},
+  {"query": "kubectl apply printed error: unable to recognize deployment.yaml. what is wrong?", "should_trigger": false},
+  {"query": "write a config file for golangci-lint that enables errcheck", "should_trigger": false},
+  {"query": "sed -i failed on macOS with invalid command code. find the fix with throwline", "should_trigger": false},
+  {"query": "add a throwline hint row for a failing tar command", "should_trigger": false},
+  {"query": "wrap errors with fmt.Errorf and %w across this Go package", "should_trigger": false}
+]
