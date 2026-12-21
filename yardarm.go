@@ -9,8 +9,9 @@
 //
 //   - A refusal is data: a kind from a closed list, a stable code, typed fields and a place, with
 //     the finding (what is wrong) kept apart from the advice (what to write instead).
-//   - Every line of text is at most HeadBytes bytes. Long values are cut in the middle, and a cut
-//     line says what was cut and where the whole report is. The JSON is never cut.
+//   - A line of text is at most HeadBytes bytes, unless its place, its advice and its code alone
+//     are longer than that. Long values are cut in the middle, and a cut line says what was cut
+//     and where the whole report is. The JSON is never cut.
 //   - Four exit statuses: 0 done, 1 refused, 2 usage error (called incorrectly), 3 could not tell.
 //     A limit, a missing service or a bug gives 3, never 1.
 //   - The last line names the status and the exit status, and never looks like a pass when the
@@ -23,7 +24,9 @@ import "strconv"
 
 // HeadBytes is the most bytes a line of text may take. Many readers, agents above all, see only
 // the start of a line or of an output, so each line puts its kind, its place and what to write
-// within this budget.
+// within this budget. One kind of line can be longer: the place, the advice, the value to write
+// and the code are never cut, so a line whose place (a very long path) or advice alone passes
+// the budget is written whole.
 const HeadBytes = 200
 
 // FieldBytes is the most bytes a field value takes in a line of text. A longer value is cut in
@@ -133,18 +136,18 @@ func (k Kind) Valid() bool {
 
 // Status returns the status a finding of this kind gives a run when it is the finding that
 // decides: Usage for KindUsage; Refused for KindInput and KindConflict; CouldNotTell for
-// KindLimit, KindUnavailable and KindInternal; Done for KindNote and for a kind that is not
-// valid.
+// KindLimit, KindUnavailable and KindInternal; Done for KindNote. A kind that is not valid gives
+// CouldNotTell: what it means is not known, so it never reads as a pass.
 func (k Kind) Status() Status {
 	switch k {
 	case KindUsage:
 		return Usage
 	case KindInput, KindConflict:
 		return Refused
-	case KindLimit, KindUnavailable, KindInternal:
-		return CouldNotTell
+	case KindNote:
+		return Done
 	}
-	return Done
+	return CouldNotTell
 }
 
 // Place says where a finding is: in a file (by line and column), in the command line (by the
@@ -162,7 +165,9 @@ type Place struct {
 	// Arg is the index of the argument in the program's arguments as os.Args holds them, so
 	// 1 is the first argument after the program's name; 0 when the place is not an argument.
 	Arg int `json:"arg,omitempty"`
-	// Key is a path into structured input, such as "server.port".
+	// Key is a path into structured input, such as "server.port". Only the JSON report gives
+	// it: a line of text names the file, the line and the column. When the reader of the text
+	// needs the key, put it in the finding's template too.
 	Key string `json:"key,omitempty"`
 }
 
@@ -180,15 +185,15 @@ func Arg(index int) Place { return Place{Arg: index} }
 // Span returns p covering length bytes from its column.
 func (p Place) Span(length int) Place { p.Length = length; return p }
 
-// WithKey returns p with its key set.
+// WithKey returns p with its key set. The key is given in the JSON report only; see Place.Key.
 func (p Place) WithKey(key string) Place { p.Key = key; return p }
 
 // IsZero reports whether p says nothing.
 func (p Place) IsZero() bool { return p == Place{} }
 
 // String returns the place as text puts it before a finding: "FILE:LINE:COLUMN", "FILE:LINE" or
-// "FILE". It returns "" when the place has no file; such a finding is introduced by the tool's
-// name instead.
+// "FILE". It returns "" when the place has no file, also when it has an argument or a key; such
+// a finding is introduced by the tool's name instead.
 func (p Place) String() string {
 	if p.File == "" {
 		return ""

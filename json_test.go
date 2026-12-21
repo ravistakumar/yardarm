@@ -325,6 +325,158 @@ func TestJSONData(t *testing.T) {
 	}
 }
 
+// panicData is data whose encoding panics, as a MarshalJSON with a bug in it does.
+type panicData struct{}
+
+func (panicData) MarshalJSON() ([]byte, error) { panic("boom in MarshalJSON") }
+
+// TestJSONDataPanics checks data whose encoding panics. It is treated as data that cannot be
+// encoded: the panic does not leave Run, whose exit status would then be the Go runtime's 2, a
+// usage error; the run could not tell.
+func TestJSONDataPanics(t *testing.T) {
+	try := func(name string, fn func()) {
+		t.Helper()
+		defer func() {
+			if v := recover(); v != nil {
+				t.Errorf("%s panics: %v", name, v)
+			}
+		}()
+		fn()
+	}
+
+	var stdout, stderr bytes.Buffer
+	exit := -1
+	try("Run", func() {
+		exit = Run(Tool{Name: "cfgcheck"}, &stdout, &stderr, func(r *Report) {
+			r.JSON = true
+			r.Data = panicData{}
+		})
+	})
+	var d Report
+	if err := d.UnmarshalJSON(stdout.Bytes()); err != nil {
+		t.Fatalf("%v: stdout %q", err, stdout.String())
+	}
+	fs := d.Findings()
+	if exit != 3 || stderr.Len() != 0 || d.Status() != CouldNotTell || d.Data != nil || len(fs) != 1 || fs[0].Code != "unclassified-error" ||
+		!strings.Contains(fs[0].Finding, "the report's data cannot be written as JSON: ") || !strings.Contains(fs[0].Finding, "boom in MarshalJSON") {
+		t.Errorf("Run = %d, stderr %q, stdout:\n%s", exit, stderr.String(), stdout.String())
+	}
+	if strings.Contains(stdout.String(), "goroutine") || strings.Contains(stdout.String(), ".go:") {
+		t.Errorf("the JSON report holds a stack: %s", stdout.String())
+	}
+
+	r := NewReport(Tool{Name: "cfgcheck"})
+	r.Data = panicData{}
+	try("WriteJSON", func() {
+		if err := r.WriteJSON(&bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "boom in MarshalJSON") {
+			t.Errorf("WriteJSON returned %v, want an error that names the panic", err)
+		}
+	})
+	try("MarshalJSON", func() {
+		if _, err := r.MarshalJSON(); err == nil || !strings.Contains(err.Error(), "boom in MarshalJSON") {
+			t.Errorf("MarshalJSON returned %v, want an error that names the panic", err)
+		}
+	})
+	try("MCPResult", func() {
+		if res := r.MCPResult(); !res.IsError || !strings.Contains(res.Content[0].Text, "could not tell: unclassified-error") ||
+			!bytes.Contains(res.StructuredContent, []byte(`"status":"could-not-tell"`)) {
+			t.Errorf("MCPResult = %+v", res)
+		}
+	})
+}
+
+// TestJSONDataKept checks what a decoded report holds as its data: the JSON itself, compact, as
+// a json.RawMessage. So data made from a struct keeps the order of its keys, writing the decoded
+// report gives the same bytes, and a reader decodes the data into its own type.
+func TestJSONDataKept(t *testing.T) {
+	type result struct {
+		File     string   `json:"file"`
+		Sections int      `json:"sections"`
+		Keys     int      `json:"keys"`
+		Ratio    float64  `json:"ratio"`
+		Big      uint64   `json:"big"`
+		Text     string   `json:"text"`
+		Names    []string `json:"names"`
+	}
+	in := result{
+		File: "app.conf", Sections: 1, Keys: 2, Ratio: 1e-7, Big: 18446744073709551615,
+		Text: "a<b>&c \u2028 \x1b é 😀 \xff", Names: []string{"zeta", "alpha"},
+	}
+	r := NewReport(Tool{Name: "cfgcheck", Version: "devel"})
+	r.Command = "check"
+	r.Data = in
+	for _, form := range []string{"compact", "indented"} {
+		t.Run(form, func(t *testing.T) {
+			write := func(r *Report) []byte {
+				if form == "compact" {
+					b, err := r.MarshalJSON()
+					if err != nil {
+						t.Fatal(err)
+					}
+					return b
+				}
+				var b bytes.Buffer
+				if err := r.WriteJSON(&b); err != nil {
+					t.Fatal(err)
+				}
+				return b.Bytes()
+			}
+			first := write(r)
+			var d Report
+			if err := d.UnmarshalJSON(first); err != nil {
+				t.Fatal(err)
+			}
+			if second := write(&d); !bytes.Equal(first, second) {
+				t.Errorf("decoding the report and writing it again changes it:\nfirst:  %s\nsecond: %s", first, second)
+			}
+			raw, ok := d.Data.(json.RawMessage)
+			if !ok {
+				t.Fatalf("the decoded Data is a %T, want a json.RawMessage", d.Data)
+			}
+			if want := `{"file":"app.conf","sections":1,"keys":2,`; !strings.HasPrefix(string(raw), want) {
+				t.Errorf("the decoded data is %s, want it compact and in the order written, starting %s", raw, want)
+			}
+			var back result
+			if err := json.Unmarshal(raw, &back); err != nil {
+				t.Fatal(err)
+			}
+			want := in
+			want.Text = "a<b>&c \u2028 \x1b é 😀 \uFFFD" // JSON cannot carry the invalid byte
+			if !reflect.DeepEqual(back, want) {
+				t.Errorf("the data decodes to %+v, want %+v", back, want)
+			}
+		})
+	}
+
+	// A report with no data, or with null as its data, decodes to no data.
+	for _, doc := range []string{
+		`{"schema":1,"tool":"t","status":"done","exit":0,"last_line":"t: done: no findings (exit 0)","findings":[]}`,
+		`{"schema":1,"tool":"t","status":"done","exit":0,"last_line":"t: done: no findings (exit 0)","findings":[],"data":null}`,
+		`{"schema":1,"tool":"t","status":"done","exit":0,"last_line":"t: done: no findings (exit 0)","findings":[],"data": null }`,
+	} {
+		d := Report{Data: "left over"}
+		if err := d.UnmarshalJSON([]byte(doc)); err != nil {
+			t.Fatal(err)
+		}
+		if d.Data != nil {
+			t.Errorf("%s decodes to the data %#v, want nil", doc, d.Data)
+		}
+		if b, err := d.MarshalJSON(); err != nil || bytes.Contains(b, []byte(`"data"`)) {
+			t.Errorf("%s is written again as %s (%v), want no data key", doc, b, err)
+		}
+	}
+
+	// Data written by another program keeps its values and loses only its white space.
+	var d Report
+	doc := `{"schema":1,"tool":"t","status":"done","exit":0,"last_line":"t: done: no findings (exit 0)","findings":[],"data": { "n" : 1.50, "list" : [ 1, 2 ] }}`
+	if err := d.UnmarshalJSON([]byte(doc)); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := d.Data.(json.RawMessage); string(raw) != `{"n":1.50,"list":[1,2]}` {
+		t.Errorf("the decoded data is %q, want the JSON as written, compact", d.Data)
+	}
+}
+
 // TestJSONBigNumbers checks that whole numbers beyond 2^53, in a field and in data, survive a
 // round trip: marshal, unmarshal, marshal gives the same bytes.
 func TestJSONBigNumbers(t *testing.T) {

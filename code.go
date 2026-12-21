@@ -2,6 +2,7 @@ package yardarm
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -28,7 +29,7 @@ type Code struct {
 	// Advice holds templates of what to write or do instead, each one clause with no full
 	// stop. A finding uses the first template whose fields are all set; with none, it has no
 	// advice. Prefer "did you mean {x}?" for a replacement and "expected '{x}'" for a short
-	// insertion: agents and message checkers read those forms.
+	// insertion, at a place of Length 0: agents and message checkers read those forms.
 	Advice []string
 	// Write names the field whose value is the literal text to write at the finding's place,
 	// replacing the place's Length bytes (or the whole argument, for a place in the command
@@ -50,6 +51,10 @@ type Code struct {
 // in the manner of log/slog: At(p, "key", "colour", "suggestion", "color"). A value should be a
 // string, a number, a bool or a []string. A field is set when it is present and is not "", nil or
 // an empty slice.
+//
+// A field that a template uses and kv does not set renders as nothing, and an advice template
+// that uses it is passed over. So a misspelled field name is not reported: the finding reads
+// "unknown key " with nothing after it. A test that compares the finding's line finds it.
 func (c *Code) At(p Place, kv ...any) Finding {
 	return c.finding(p, addFields(nil, kv, "Code.At"))
 }
@@ -70,7 +75,9 @@ func (c *Code) Fields() []string {
 }
 
 // Catalog is the list of codes a tool can report. The codes page and the generated skill are
-// made from it, and its tests check it.
+// made from it, and its tests check it. A tool builds its catalog once, as its package is
+// loaded, and only reads it afterwards: a Catalog has no lock, so nothing may add to it while
+// another goroutine uses it. The zero Catalog is an empty catalog for a tool with no name.
 type Catalog struct {
 	tool  string
 	codes []*Code
@@ -82,10 +89,12 @@ func NewCatalog(tool string) *Catalog {
 	return &Catalog{tool: tool, byID: map[string]*Code{}}
 }
 
-// Add puts a copy of code in the catalog and returns it. It panics when the ID is not well
-// formed or is already in the catalog: both are mistakes in the source, and the first test that
-// loads the package finds them.
+// Add puts a copy of code in the catalog and returns it; the copy has its own Advice and Example.
+// It panics when the ID is not well formed or is already in the catalog: both are mistakes in
+// the source, and the first test that loads the package finds them.
 func (c *Catalog) Add(code Code) *Code {
+	code.Advice = slices.Clone(code.Advice)
+	code.Example = maps.Clone(code.Example)
 	p := &code
 	c.put(p)
 	return p
@@ -106,6 +115,9 @@ func (c *Catalog) put(p *Code) {
 	}
 	if _, dup := c.byID[p.ID]; dup {
 		panic("yardarm: code ID " + strconv.Quote(p.ID) + " is in the catalog of " + c.tool + " twice")
+	}
+	if c.byID == nil {
+		c.byID = map[string]*Code{} // a zero Catalog
 	}
 	c.byID[p.ID] = p
 	c.codes = append(c.codes, p)

@@ -491,8 +491,6 @@ func TestReportAddError(t *testing.T) {
 			map[string]any{"flag": "-x"}, "unknown flag -x"},
 		{"a wrapped pointer to a finding", fmt.Errorf("checking: %w", &keyErr), "unknown-key", KindInput, At("app.conf", 3, 1),
 			map[string]any{"key": "colour"}, "unknown key colour in []"},
-		{"a finding beside a deadline", errors.Join(context.DeadlineExceeded, flagErr), "unknown-flag", KindUsage, Arg(1),
-			map[string]any{"flag": "-x"}, "unknown flag -x"},
 		{"a deadline", context.DeadlineExceeded, "time-limit", KindLimit, Place{},
 			nil, "time limit reached before everything was checked"},
 		{"a wrapped deadline", fmt.Errorf("fetching: %w", context.DeadlineExceeded), "time-limit", KindLimit, Place{},
@@ -528,6 +526,137 @@ func TestReportAddError(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestReportAddErrorTree checks an error that holds more than one thing, as errors.Join and
+// fmt.Errorf's %w build it. Every Finding in it is added, and a part that holds no Finding still
+// becomes a finding of its own, so a failure joined to a note or to a refusal is never lost.
+func TestReportAddErrorTree(t *testing.T) {
+	note := noteCode.At(Place{}, "key", "colour")
+	flagErr := UnknownFlag.At(Arg(1), "flag", "-x")
+	keyErr := keyCode.At(At("app.conf", 3, 1), "key", "colour")
+	exists := conflictCode.At(InFile("out.conf"), "path", "out.conf")
+	type found struct{ code, finding string }
+	tests := []struct {
+		name   string
+		err    error
+		want   []found // in the order the report renders them
+		status Status
+	}{
+		{"a note joined to a plain error", errors.Join(note, errors.New("disk on fire")),
+			[]found{{"unclassified-error", "disk on fire"}, {"old-key", "key colour is old"}}, CouldNotTell},
+		{"a plain error joined to a note", errors.Join(errors.New("disk on fire"), note),
+			[]found{{"unclassified-error", "disk on fire"}, {"old-key", "key colour is old"}}, CouldNotTell},
+		{"two refusals", errors.Join(keyErr, exists),
+			[]found{{"unknown-key", "unknown key colour in []"}, {"file-exists", "file out.conf exists already"}}, Refused},
+		{"a finding beside a deadline", errors.Join(context.DeadlineExceeded, flagErr),
+			[]found{{"unknown-flag", "unknown flag -x"}, {"time-limit", "time limit reached before everything was checked"}}, Usage},
+		{"findings under two wraps", fmt.Errorf("checking: %w", errors.Join(fmt.Errorf("app.conf: %w", keyErr), &flagErr)),
+			[]found{{"unknown-flag", "unknown flag -x"}, {"unknown-key", "unknown key colour in []"}}, Usage},
+		{"two errors wrapped by one message", fmt.Errorf("%w; then %w", keyErr, errors.New("write out.conf: no space left")),
+			[]found{{"unknown-key", "unknown key colour in []"}, {"unclassified-error", "write out.conf: no space left"}}, Refused},
+		{"a part with no finding keeps its whole message", errors.Join(note, fmt.Errorf("read b.conf: %w", errors.New("permission denied"))),
+			[]found{{"unclassified-error", "read b.conf: permission denied"}, {"old-key", "key colour is old"}}, CouldNotTell},
+		{"a wrapped deadline beside a note", errors.Join(note, fmt.Errorf("fetching: %w", context.DeadlineExceeded)),
+			[]found{{"time-limit", "time limit reached before everything was checked"}, {"old-key", "key colour is old"}}, CouldNotTell},
+		{"plain errors joined stay one finding", errors.Join(errors.New("first"), errors.New("second")),
+			[]found{{"unclassified-error", "first\nsecond"}}, CouldNotTell},
+		{"a nil pointer to a finding", (*Finding)(nil),
+			[]found{{"unclassified-error", "a nil *yardarm.Finding was given as an error"}}, CouldNotTell},
+		{"a nil pointer to a finding beside a note", errors.Join(note, (*Finding)(nil)),
+			[]found{{"unclassified-error", "a nil *yardarm.Finding was given as an error"}, {"old-key", "key colour is old"}}, CouldNotTell},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := NewReport(Tool{Name: "cfgcheck"})
+			r.AddError(tt.err)
+			var got []found
+			for _, f := range r.Findings() {
+				got = append(got, found{f.Code, f.Finding})
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("AddError added %q, want %q", got, tt.want)
+			}
+			if r.Status() != tt.status {
+				t.Errorf("status = %v, want %v", r.Status(), tt.status)
+			}
+		})
+	}
+}
+
+// failWriter is a stream that cannot be written, as a full disk or a closed pipe is.
+type failWriter struct{}
+
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("no space left on device") }
+
+// TestReportFinishWriteError checks a report that could not be written. Nobody read that the run
+// was done, so Finish does not return 0: a lost report never reads as a pass. A status that says
+// the run did not pass stays as it is.
+func TestReportFinishWriteError(t *testing.T) {
+	tests := []struct {
+		name string
+		add  []Finding
+		want int
+	}{
+		{"done", nil, 3},
+		{"done with a note", []Finding{noteCode.At(Place{}, "key", "k")}, 3},
+		{"refused", []Finding{keyCode.At(At("app.conf", 3, 1), "key", "colour")}, 1},
+		{"usage", []Finding{UnknownFlag.At(Arg(1), "flag", "--jsno")}, 2},
+		{"could not tell", []Finding{TimeLimit.At(Place{})}, 3},
+	}
+	for _, tt := range tests {
+		for _, form := range []string{"text", "JSON"} {
+			t.Run(tt.name+" as "+form, func(t *testing.T) {
+				r := NewReport(Tool{Name: "cfgcheck"})
+				r.JSON = form == "JSON"
+				r.Add(tt.add...)
+				// The form's own stream fails; the other one is never written.
+				var other bytes.Buffer
+				stdout, stderr := io.Writer(&other), io.Writer(failWriter{})
+				if r.JSON {
+					stdout, stderr = failWriter{}, &other
+				}
+				if got := r.Finish(stdout, stderr); got != tt.want {
+					t.Errorf("Finish = %d when the report cannot be written, want %d", got, tt.want)
+				}
+				if other.Len() != 0 {
+					t.Errorf("Finish wrote on the other stream: %q", other.String())
+				}
+			})
+		}
+	}
+
+	// Run ends the same way.
+	if got := Run(Tool{Name: "cfgcheck"}, io.Discard, failWriter{}, func(r *Report) { r.Summary = "1 file" }); got != 3 {
+		t.Errorf("Run = %d when the report cannot be written, want 3", got)
+	}
+	// A stream that works still gives 0.
+	if got := Run(Tool{Name: "cfgcheck"}, failWriter{}, io.Discard, func(r *Report) { r.Summary = "1 file" }); got != 0 {
+		t.Errorf("Run = %d in text form with a stdout that fails, want 0: the text form does not write there", got)
+	}
+}
+
+// TestKindStatus checks the status each kind gives. A kind that is not one of the kinds decides
+// nothing a reader can trust, so its status is could not tell: it must never read as a pass.
+func TestKindStatus(t *testing.T) {
+	want := map[Kind]Status{
+		KindUsage: Usage, KindInput: Refused, KindConflict: Refused,
+		KindLimit: CouldNotTell, KindUnavailable: CouldNotTell, KindInternal: CouldNotTell, KindNote: Done,
+	}
+	for _, k := range Kinds() {
+		s, ok := want[k]
+		if !ok {
+			t.Fatalf("kind %q is not in this test", k)
+		}
+		if got := k.Status(); got != s {
+			t.Errorf("Kind(%q).Status() = %v, want %v", k, got, s)
+		}
+	}
+	for _, k := range []Kind{"", "warning", "error", "Input", "notes"} {
+		if got := k.Status(); got != CouldNotTell {
+			t.Errorf("Kind(%q).Status() = %v, want could not tell: it is not one of the kinds", k, got)
+		}
 	}
 }
 

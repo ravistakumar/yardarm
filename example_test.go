@@ -2,7 +2,9 @@ package yardarm_test
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -104,4 +106,61 @@ func ExampleReport_AddError() {
 	// fetch: internal: open data.bin: permission denied [unclassified-error]
 	// fetch: could not tell: unclassified-error; nothing was found wrong (exit 3)
 	// exit status: 3
+}
+
+// A Finding that a function returned as an error keeps its code and its place, however the
+// error was wrapped on the way up.
+func ExampleReport_AddError_wrapped() {
+	var stdout, stderr bytes.Buffer
+	exit := yardarm.Run(yardarm.Tool{Name: "fetch"}, &stdout, &stderr, func(r *yardarm.Report) {
+		err := yardarm.NoSuchFile.At(yardarm.Arg(1), "path", "data.bni", "suggestion", "data.bin")
+		r.AddError(fmt.Errorf("reading the input: %w", err))
+	})
+	fmt.Print(stderr.String())
+	fmt.Println("exit status:", exit)
+	// Output:
+	// fetch: usage: no such file data.bni; did you mean data.bin? [no-such-file]
+	// fetch: usage error: 1 finding; first: no-such-file (exit 2)
+	// exit status: 2
+}
+
+// Suggest returns the one name that is close to what was written, or "" when none is.
+func ExampleSuggest() {
+	names := []string{"check", "keys", "version"}
+	fmt.Printf("%q\n", yardarm.Suggest("chek", names))
+	fmt.Printf("%q\n", yardarm.Suggest("deploy", names))
+	// Output:
+	// "check"
+	// ""
+}
+
+// Give the flag set flag.ContinueOnError and io.Discard, so that it prints nothing itself.
+func ExampleFlagError() {
+	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Bool("json", false, "write the report as JSON on stdout")
+
+	args := []string{"--jsno", "app.conf"} // os.Args[2:], after "cfgcheck check"
+	err := fs.Parse(args)
+	if f, ok := yardarm.FlagError(fs, args, 2, err); ok {
+		line, _ := f.Line("cfgcheck")
+		fmt.Println(line)
+		fmt.Println("write", f.Write, "at argument", f.Place.Arg)
+	}
+	// Output:
+	// cfgcheck: usage: unknown flag --jsno; did you mean --json? [unknown-flag]
+	// write --json at argument 2
+}
+
+// An MCP server returns the report as the result of the tool call.
+func ExampleReport_MCPResult() {
+	r := yardarm.NewReport(yardarm.Tool{Name: "check_config"})
+	r.Add(yardarm.NoSuchFile.At(yardarm.Place{Key: "file"}, "path", "app.cnf", "suggestion", "app.conf"))
+	res := r.MCPResult()
+	fmt.Println("isError:", res.IsError)
+	fmt.Print(res.Content[0].Text)
+	// Output:
+	// isError: true
+	// check_config: usage: no such file app.cnf; did you mean app.conf? [no-such-file]
+	// check_config: usage error: 1 finding; first: no-such-file (exit 2)
 }

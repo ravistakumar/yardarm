@@ -330,8 +330,9 @@ func TestCallGood(t *testing.T) {
 		Sections int    `json:"sections"`
 		Keys     int    `json:"keys"`
 	}
-	if b, err := json.Marshal(r.Data); err != nil || json.Unmarshal(b, &data) != nil || data.File != "app.conf" || data.Sections != 1 || data.Keys != 2 {
-		t.Errorf("data = %v, want app.conf with 1 section and 2 keys", r.Data)
+	// A decoded report holds its data as JSON, for the reader to decode into its own type.
+	if raw, _ := r.Data.(json.RawMessage); json.Unmarshal(raw, &data) != nil || data.File != "app.conf" || data.Sections != 1 || data.Keys != 2 {
+		t.Errorf("data = %s, want app.conf with 1 section and 2 keys", raw)
 	}
 }
 

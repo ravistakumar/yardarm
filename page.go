@@ -116,10 +116,13 @@ var pageExits = []struct {
 
 // SkillInfo is what a generated skill says beyond the catalog.
 type SkillInfo struct {
-	// Name is the skill's name: lower-case words joined by hyphens, as its folder is named.
+	// Name is the skill's name, which must also be the name of the folder the skill is kept in:
+	// 1 to 64 characters, each a lower-case letter, a digit or a hyphen, with no hyphen first,
+	// last or next to another. Skill panics on any other name.
 	Name string
 	// Description says what the skill does and when to use it, for the agent that chooses
-	// skills. At most 1024 bytes.
+	// skills: 1 to 1024 characters, counted as the skill holds them, on one line with each run
+	// of white space made a single space. Skill panics on an empty or a longer one.
 	Description string
 	// License is the skill's license, such as "Apache-2.0"; left out when empty.
 	License string
@@ -133,13 +136,38 @@ type SkillInfo struct {
 	JSON string
 }
 
+// The limits of the open Agent Skills format on a skill's name and description, in characters.
+const (
+	skillNameChars        = 64
+	skillDescriptionChars = 1024
+)
+
 // Skill returns a SKILL.md in the open Agent Skills format for the tool: the front matter, the
 // intro, the exit statuses, how to read a line of text, an error table made from the catalog,
 // and how to get the JSON report.
+//
+// It panics when info.Name or info.Description breaks the format's rules for them, which the
+// fields of SkillInfo give: a loader may turn such a skill away. That is a mistake in the
+// source, as a malformed ID is for Add, and the test that keeps the committed skill current
+// finds it.
 func (c *Catalog) Skill(info SkillInfo) []byte {
 	tool := c.Tool()
 
-	front := []string{"---", "name: " + pageYAML(info.Name), "description: " + pageYAML(info.Description)}
+	// The name and the description as the front matter holds them, which is what a loader reads.
+	name := pageProse(strings.ToValidUTF8(info.Name, "\uFFFD"))
+	if !validSkillName(name) {
+		panic(fmt.Sprintf("yardarm: SkillInfo.Name is %q; the Agent Skills format allows 1 to %d lower-case letters, digits and single hyphens between them",
+			info.Name, skillNameChars))
+	}
+	description := pageProse(strings.ToValidUTF8(info.Description, "\uFFFD"))
+	switch n := utf8.RuneCountInString(description); {
+	case n == 0:
+		panic(fmt.Sprintf("yardarm: SkillInfo.Description is empty; the Agent Skills format allows 1 to %d characters", skillDescriptionChars))
+	case n > skillDescriptionChars:
+		panic(fmt.Sprintf("yardarm: SkillInfo.Description is %d characters; the Agent Skills format allows 1 to %d characters",
+			n, skillDescriptionChars))
+	}
+	front := []string{"---", "name: " + pageYAML(name), "description: " + pageYAML(description)}
 	if license := pageProse(info.License); license != "" {
 		front = append(front, "license: "+pageYAML(license))
 	}
@@ -226,6 +254,24 @@ func pageExit(k Kind) string {
 // pageProse returns s on one line, with each run of white space made a single space.
 func pageProse(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// validSkillName reports whether name is a name the Agent Skills format allows: 1 to 64
+// characters, each a lower-case letter, a digit or a hyphen, with no hyphen first, last or next
+// to another. The format's specification names a to z and 0 to 9; its reference validator takes
+// the letters and digits of every script, and so does this.
+func validSkillName(name string) bool {
+	n := utf8.RuneCountInString(name)
+	if n == 0 || n > skillNameChars || strings.ToLower(name) != name ||
+		strings.HasPrefix(name, "-") || strings.HasSuffix(name, "-") || strings.Contains(name, "--") {
+		return false
+	}
+	for _, r := range name {
+		if r != '-' && !unicode.IsLetter(r) && !unicode.IsNumber(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // pageCell returns s for a cell of a Markdown table, each pipe escaped with a backslash.

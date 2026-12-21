@@ -6,6 +6,12 @@ package yardarm
 //
 // Text that is not valid UTF-8 differs between the two forms: the text form shows each such byte
 // as \xNN, while the JSON form, which cannot carry it, holds U+FFFD in its place.
+//
+// After At, set only Place by hand. The other fields are the code's rendering of the data, and
+// With and Report.Add may render them again and so drop a change made to them.
+//
+// A Finding is an error, but not a comparable one: it holds a map, so comparing two errors that
+// hold Findings with == panics. Find a Finding with errors.As and compare its Code.
 type Finding struct {
 	// Kind is the code's kind.
 	Kind Kind
@@ -29,7 +35,9 @@ type Finding struct {
 	code *Code
 }
 
-// With returns a copy of f with more fields set, rendered again. kv is as in Code.At.
+// With returns a copy of f with more fields set, rendered again from its code. kv is as in
+// Code.At. A finding decoded from JSON has no code to render from: With sets its fields and
+// leaves its text as it is.
 func (f Finding) With(kv ...any) Finding {
 	fields := addFields(cleanFields(f.Fields), kv, "Finding.With")
 	if len(fields) == 0 {
@@ -49,8 +57,9 @@ func (f Finding) With(kv ...any) Finding {
 //
 // WHERE is the place's String, or the tool's name when the place has no file. The line is at
 // most HeadBytes bytes when it can be: field values are cut first, then the end of the finding
-// clause; the advice, the value to write and the code are never cut. The second result reports
-// how many field values were cut.
+// clause; the place, the advice, the value to write and the code are never cut. The second
+// result reports how many field values were cut or left out; a finding clause cut at its end
+// counts as one when no value was.
 func (f Finding) Line(tool string) (line string, cut int) {
 	return f.line(tool)
 }

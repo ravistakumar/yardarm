@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"reflect"
@@ -322,8 +323,10 @@ func TestHelp(t *testing.T) {
 	if res.report == nil || res.exit != 0 || res.report.LastLine() != "cfgcheck: done: printed help (exit 0)" {
 		t.Fatalf("help --json check: exit %d, stdout %q", res.exit, res.stdout)
 	}
-	if help, _ := res.report.Data.(string); !strings.Contains(help, "--max-bytes N") {
-		t.Errorf("help --json check: data = %q, want check's help", res.report.Data)
+	// A decoded report holds its data as JSON, for the reader to decode into its own type.
+	var help string
+	if raw, _ := res.report.Data.(json.RawMessage); json.Unmarshal(raw, &help) != nil || !strings.Contains(help, "--max-bytes N") {
+		t.Errorf("help --json check: data = %s, want check's help", raw)
 	}
 }
 

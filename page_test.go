@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // pageTicks returns s with each ^ turned into a backtick, so that Markdown can sit in a raw
@@ -45,9 +46,9 @@ What to do: Use the flag the advice names; the tool's help lists every flag.
 `)
 
 // pageWantInfo fills every SkillInfo field with its placeholder, so that the skill made with it
-// is the layout itself.
+// is the layout itself. The name is in lower case, as the format wants it.
 var pageWantInfo = SkillInfo{
-	Name:        "NAME",
+	Name:        "name",
 	Description: "DESCRIPTION",
 	License:     "LICENSE",
 	Title:       "TITLE",
@@ -57,7 +58,7 @@ var pageWantInfo = SkillInfo{
 
 // pageWantSkill is the skill of the same catalog made with pageWantInfo, byte for byte.
 var pageWantSkill = pageTicks(`---
-name: NAME
+name: name
 description: DESCRIPTION
 license: LICENSE
 metadata:
@@ -548,7 +549,8 @@ func TestPageSkillFrontMatter(t *testing.T) {
 		{Name: "x", Description: "a bell \a and a C1 \u0085\u0086 control: here"},
 		{Name: "x", Description: "\"quoted\""},
 		{Name: "x", Description: "Prüft Dateien: schnell"},
-		{Name: "", Description: "", License: "MIT OR Apache-2.0"},
+		{Name: "x", Description: "x", License: "MIT OR Apache-2.0"},
+		{Name: "42", Description: "null"},
 		{Name: "true", Description: "[a list]", License: "%license"},
 	} {
 		skill := string(c.Skill(info))
@@ -633,7 +635,7 @@ func TestPageSkillText(t *testing.T) {
 	}{
 		{
 			name: "JSON copied as given, upper-cased to start a sentence",
-			info: SkillInfo{Title: "Check config files", JSON: " add --json after the command\n"},
+			info: SkillInfo{Name: "use-demo", Description: "Runs demo.", Title: "Check config files", JSON: " add --json after the command\n"},
 			want: []string{
 				"\n\n# Check config files\n\n## Exit statuses\n\n",
 				"some findings left out: add --json after the command.\n",
@@ -642,7 +644,7 @@ func TestPageSkillText(t *testing.T) {
 		},
 		{
 			name: "one full stop",
-			info: SkillInfo{JSON: "Add --json after the command."},
+			info: SkillInfo{Name: "use-demo", Description: "Runs demo.", JSON: "Add --json after the command."},
 			want: []string{
 				"some findings left out: Add --json after the command.\n",
 				"\n\nAdd --json after the command. It holds the same findings, whole: `status`,",
@@ -650,7 +652,7 @@ func TestPageSkillText(t *testing.T) {
 		},
 		{
 			name: "no JSON, no title",
-			info: SkillInfo{Intro: "\n\n  demo checks files.\n\nRun `demo check FILE`.  \n\n"},
+			info: SkillInfo{Name: "use-demo", Description: "Runs demo.", Intro: "\n\n  demo checks files.\n\nRun `demo check FILE`.  \n\n"},
 			want: []string{
 				"\n\n# demo\n\ndemo checks files.\n\nRun `demo check FILE`.\n\n## Exit statuses\n\n",
 				"some findings left out: the JSON report has all of it.\n",
@@ -672,6 +674,95 @@ func TestPageSkillText(t *testing.T) {
 
 	if a, b := pageTestCatalog().Skill(pageWantInfo), pageTestCatalog().Skill(pageWantInfo); !bytes.Equal(a, b) {
 		t.Errorf("two skills of equal catalogs differ at %s", pageDiff(string(a), string(b)))
+	}
+}
+
+// The Agent Skills format gives rules for a skill's name and description, and a loader may turn
+// a skill that breaks one away. Skill refuses such a skill loudly, as Add refuses a malformed
+// ID, so that the test that keeps a tool's skill current finds the mistake.
+func TestPageSkillRules(t *testing.T) {
+	c := NewCatalog("demo").Use(UnknownFlag)
+	skill := func(info SkillInfo) (out string, panicked any) {
+		defer func() { panicked = recover() }()
+		return string(c.Skill(info)), nil
+	}
+
+	// A description of at most 1024 characters, counted as the skill holds it.
+	for _, tc := range []struct {
+		name        string
+		description string
+		chars       int // the length of the description as the skill holds it
+	}{
+		{"1 character", "x", 1},
+		{"1024 characters", strings.Repeat("a", 1024), 1024},
+		{"1024 characters of two bytes", strings.Repeat("é", 1024), 1024},
+		{"long only until its white space is folded", strings.Repeat("word \n\t  ", 200), 999},
+	} {
+		out, panicked := skill(SkillInfo{Name: "use-demo", Description: tc.description})
+		if panicked != nil {
+			t.Errorf("%s: Skill panics on a description that fits: %v", tc.name, panicked)
+			continue
+		}
+		_, values := pageFrontMatter(t, out)
+		if got := utf8.RuneCountInString(values["description"]); got != tc.chars {
+			t.Errorf("%s: the skill holds a description of %d characters, want %d", tc.name, got, tc.chars)
+		}
+	}
+	for _, tc := range []struct {
+		name        string
+		description string
+		want        string // in the panic's message
+	}{
+		{"1025 characters", strings.Repeat("a", 1025), "is 1025 characters"},
+		{"1025 characters of two bytes", strings.Repeat("é", 1025), "is 1025 characters"},
+		{"too long after its white space is folded", strings.Repeat("word \n\t  ", 206), "is 1029 characters"},
+		{"empty", "", "is empty"},
+		{"white space only", " \n\t ", "is empty"},
+	} {
+		_, panicked := skill(SkillInfo{Name: "use-demo", Description: tc.description})
+		if panicked == nil {
+			t.Errorf("%s: Skill writes a description the format does not allow", tc.name)
+			continue
+		}
+		msg := fmt.Sprint(panicked)
+		for _, want := range []string{"yardarm: ", "SkillInfo.Description", tc.want, "1 to 1024 characters"} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("%s: the panic says %q, want %q in it", tc.name, msg, want)
+			}
+		}
+	}
+
+	// A name of 1 to 64 lower-case letters, digits and single hyphens between them. The format's
+	// reference validator takes the letters and digits of every script, so Skill does too.
+	for _, name := range []string{
+		"x", "use-demo", "check-config-files", "a1-b2-c3", "42", "true", strings.Repeat("a", 64),
+		"prüft-dateien", "技能", "мой-навык", strings.Repeat("é", 64), " use-demo\n",
+	} {
+		out, panicked := skill(SkillInfo{Name: name, Description: "Runs demo."})
+		if panicked != nil {
+			t.Errorf("Skill panics on the name %q, which the format allows: %v", name, panicked)
+			continue
+		}
+		// The skill holds the name without the white space around it, which is what a loader reads.
+		if _, values := pageFrontMatter(t, out); values["name"] != strings.TrimSpace(name) {
+			t.Errorf("the skill holds the name %q, want %q", values["name"], strings.TrimSpace(name))
+		}
+	}
+	for _, name := range []string{
+		"", " ", "Use-Demo", "NAME", "НАВЫК", "use demo", "use_demo", "use.demo", "use/demo", "use-demo!",
+		"-use-demo", "use-demo-", "use--demo", "-", "bad\xffname", strings.Repeat("a", 65), strings.Repeat("é", 65),
+	} {
+		_, panicked := skill(SkillInfo{Name: name, Description: "Runs demo."})
+		if panicked == nil {
+			t.Errorf("Skill writes the name %q, which the format does not allow", name)
+			continue
+		}
+		msg := fmt.Sprint(panicked)
+		for _, want := range []string{"yardarm: ", "SkillInfo.Name", strconv.Quote(name), "lower-case letters, digits and single hyphens"} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("name %q: the panic says %q, want %q in it", name, msg, want)
+			}
+		}
 	}
 }
 

@@ -23,8 +23,12 @@ type Tool struct {
 
 // Report is the one document a run produces. Findings are added as the run goes; at the end,
 // Finish writes the report as text on stderr or as JSON on stdout and returns the exit status.
-// A Report is safe for concurrent use by several goroutines. Its JSON form holds everything its
-// text form does, but for bytes that are not valid UTF-8: the text shows \xNN, the JSON U+FFFD.
+// Its JSON form holds everything its text form does, but for bytes that are not valid UTF-8: the
+// text shows \xNN, the JSON U+FFFD.
+//
+// The methods of a Report, UnmarshalJSON excepted, may be called by several goroutines at once.
+// Its exported fields have no such guard: set them before other goroutines use the report, or
+// after they are done.
 type Report struct {
 	// Tool is the program the report is for.
 	Tool Tool
@@ -37,9 +41,14 @@ type Report struct {
 	// their summary from the findings.
 	Summary string
 	// Data is the tool's own result, given in the JSON report under "data". In text form the
-	// tool writes its result on stdout itself, before Finish.
+	// tool writes its result on stdout itself, before Finish, and Data is not read. Data that
+	// cannot be encoded as JSON is left out of the JSON report, which then holds an Unclassified
+	// finding that says why: that run could not tell. A report decoded from JSON holds its data
+	// as a json.RawMessage.
 	Data any
-	// JSON selects the JSON form for Finish. Set it from the tool's own flag, such as --json.
+	// JSON selects the JSON form for Finish. Set it from the tool's own flag, such as --json. A
+	// flag package stops at the first argument it refuses, so a tool that sets JSON only after
+	// parsing answers --jsno --json in text: look for the flag in the arguments first.
 	JSON bool
 
 	mu       sync.Mutex
@@ -80,34 +89,81 @@ func (r *Report) Add(fs ...Finding) {
 	r.mu.Unlock()
 }
 
-// AddError adds a finding for err. A Finding inside err (found with errors.As) is added as it
-// is. An error that is or wraps context.DeadlineExceeded becomes a TimeLimit finding. Any other
-// error becomes an Unclassified finding, whose status is CouldNotTell: the kit cannot know
-// that the caller was at fault, so it never reports an unclassified error as a refusal. A nil
+// AddError adds the findings that err stands for. Every Finding in err, however errors.Join and
+// the %w of fmt.Errorf have wrapped it, is added as it is; the text wrapped around a Finding is
+// dropped. A part of err that holds no Finding becomes one finding with the whole message of
+// that part: a TimeLimit finding when it is or wraps context.DeadlineExceeded, and otherwise an
+// Unclassified finding, whose status is CouldNotTell: the kit cannot know that the caller was at
+// fault, so it never reports an unclassified error as a refusal. So a note or a refusal joined
+// to a plain error does not hide that error. A canceled context is such a plain error. A nil
 // err adds nothing.
+//
+// A tool that calls AddError can report TimeLimit and Unclassified: put both in its catalog with
+// Catalog.Use, so that its codes page lists them.
 func (r *Report) AddError(err error) {
 	if err == nil {
 		return
 	}
+	r.Add(errorFindings(err)...)
+}
+
+// errorFindings returns the findings that err, which is not nil, stands for: the Findings in its
+// tree, and one finding for each part of the tree that holds none.
+func errorFindings(err error) []Finding {
+	switch e := err.(type) {
+	case Finding:
+		return []Finding{e}
+	case *Finding:
+		if e == nil {
+			// Its Error method cannot be called.
+			return []Finding{Unclassified.At(Place{}, "error", "a nil *yardarm.Finding was given as an error")}
+		}
+		return []Finding{*e}
+	}
+	switch e := err.(type) {
+	case interface{ Unwrap() error }:
+		if inner := e.Unwrap(); holdsFinding(inner) {
+			return errorFindings(inner)
+		}
+	case interface{ Unwrap() []error }:
+		if parts := e.Unwrap(); slices.ContainsFunc(parts, holdsFinding) {
+			var fs []Finding
+			for _, part := range parts {
+				if part != nil {
+					fs = append(fs, errorFindings(part)...)
+				}
+			}
+			return fs
+		}
+	}
+	// An error type may hand out a Finding through an As method of its own.
 	var f Finding
 	if errors.As(err, &f) {
-		r.Add(f)
-		return
+		return []Finding{f}
 	}
 	var pf *Finding
 	if errors.As(err, &pf) && pf != nil {
-		r.Add(*pf)
-		return
+		return []Finding{*pf}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		r.Add(TimeLimit.At(Place{}))
-		return
+		return []Finding{TimeLimit.At(Place{})}
 	}
 	msg := err.Error()
 	if msg == "" {
 		msg = fmt.Sprintf("an error of type %T with no message", err)
 	}
-	r.Add(Unclassified.At(Place{}, "error", msg))
+	return []Finding{Unclassified.At(Place{}, "error", msg)}
+}
+
+// holdsFinding reports whether err is or wraps a Finding. A nil pointer to a Finding counts: it
+// must not be asked for its message.
+func holdsFinding(err error) bool {
+	if err == nil {
+		return false
+	}
+	var f Finding
+	var pf *Finding
+	return errors.As(err, &f) || errors.As(err, &pf)
 }
 
 // Findings returns the findings in the order both forms render them: by kind in the order of
@@ -131,7 +187,8 @@ func (r *Report) Status() Status {
 	return statusOf(r.findings)
 }
 
-// LastLine returns the last line of the text form, at most HeadBytes bytes:
+// LastLine returns the last line of the text form, at most HeadBytes bytes unless the tool's
+// name alone leaves no room for that:
 //
 //	TOOL: done: SUMMARY (exit 0)
 //	TOOL: refused: N findings; first: CODE (exit 1)
@@ -153,8 +210,8 @@ func (r *Report) WriteText(w io.Writer) error {
 
 // WriteJSON writes the JSON form to w: one object, indented by two spaces, ending in a newline.
 // Nothing in it is cut. JSON cannot carry text that is not valid UTF-8, so each such byte is
-// written as U+FFFD, where the text form shows \xNN. Numbers are kept exactly: decoding the
-// report and writing it again gives the same bytes.
+// written as U+FFFD, where the text form shows \xNN. Numbers and the data are kept exactly:
+// decoding the report and writing it again gives the same bytes.
 func (r *Report) WriteJSON(w io.Writer) error {
 	b, err := r.snap().marshal()
 	if err != nil {
@@ -168,30 +225,47 @@ func (r *Report) MarshalJSON() ([]byte, error) {
 	return r.snap().marshal()
 }
 
-// UnmarshalJSON decodes a report written by WriteJSON or MarshalJSON. Data is decoded as
-// encoding/json decodes into an interface value.
+// UnmarshalJSON decodes a report written by WriteJSON or MarshalJSON. Data becomes a
+// json.RawMessage that holds the report's data as compact JSON, for the reader to decode into a
+// type of its own, or nil when the report has no data. A number in a finding's fields becomes an
+// int64 or a float64 when that keeps its text, and stays a json.Number when it does not.
 func (r *Report) UnmarshalJSON(b []byte) error {
 	return r.unmarshalJSON(b)
 }
 
 // Finish writes the report and returns the exit status for os.Exit. In JSON form it writes the
 // JSON report on stdout and nothing on stderr; in text form it writes the text form on stderr
-// and nothing on stdout. The status it returns is the one the last line names. Call it once, at
-// the end of the run, after the tool has written its own result on stdout.
+// and nothing on stdout. The status it returns is the one the last line names, with one
+// exception: when the report cannot be written, as on a full disk or a closed pipe, and its
+// status is Done, Finish returns CouldNotTell. Nobody could read that report, so the run must
+// not count as a pass. Call Finish once, at the end of the run, after the tool has written its
+// own result on stdout.
 func (r *Report) Finish(stdout, stderr io.Writer) int {
+	var s *snapshot
+	var err error
 	if r.JSON {
-		s, b := r.final()
-		_ = writeIndented(stdout, b)
-		return int(s.status)
+		var b []byte
+		s, b = r.final()
+		err = writeIndented(stdout, b)
+	} else {
+		s = r.snap()
+		err = s.writeText(stderr)
 	}
-	s := r.snap()
-	_ = s.writeText(stderr)
+	if err != nil && s.status == Done {
+		return int(CouldNotTell)
+	}
 	return int(s.status)
 }
 
 // Run makes a report for tool t, calls fn with it and finishes it on stdout and stderr,
 // returning the exit status. A panic in fn becomes an InternalPanic finding, so a bug gives
-// CouldNotTell and never reads as a refusal of the input.
+// CouldNotTell and never reads as a refusal of the input. A refusal added before the panic
+// still decides the status, as it does beside any other finding. Run catches a panic only on
+// the goroutine that runs fn: one in a goroutine that fn started ends the program as the Go
+// runtime ends it, with exit status 2.
+//
+// A tool that uses Run can report InternalPanic: put it in the tool's catalog with Catalog.Use,
+// so that its codes page lists it.
 //
 //	func main() {
 //		os.Exit(yardarm.Run(tool, os.Stdout, os.Stderr, func(r *yardarm.Report) {

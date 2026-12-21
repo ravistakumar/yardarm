@@ -63,10 +63,21 @@ func usageDistance(a, b string) int {
 }
 
 // FlagError turns an error from (*flag.FlagSet).Parse into a usage finding: UnknownFlag,
-// MissingValue or InvalidValue, with a suggestion where one is close. args are the arguments
-// that were given to Parse, and offset is the index in os.Args of args[0], so that the
-// finding's place is the argument's index in os.Args. The flag is named as the caller wrote it,
-// with one dash or two. It returns false for flag.ErrHelp and for an error it does not know.
+// MissingValue or InvalidValue. args are the arguments that were given to Parse, and offset is
+// the index in os.Args of args[0], so that the finding's place is the argument's index in
+// os.Args. The flag is named as the caller wrote it, with one dash or two.
+//
+// It returns false for flag.ErrHelp and for an error it does not know. Look for flag.ErrHelp
+// with errors.Is before calling FlagError, and print the help; any other error it returns false
+// for goes to Report.AddError.
+//
+// An UnknownFlag finding suggests the closest flag when one is close; for --flag=value the
+// suggestion is the whole argument, value included, since it replaces the whole argument. An
+// InvalidValue finding says what the flag's type takes (a whole number, a duration, true or
+// false) and suggests nothing; a reason that the flag's own Set returned is not kept. Its place
+// is the argument that holds the flag, so a tool that adds a suggestion of its own for the
+// value must first set Place to the argument that holds the value: a suggestion is written over
+// the whole argument at the place.
 //
 // Give the flag set flag.ContinueOnError and io.Discard as its output, so that it prints
 // nothing itself.

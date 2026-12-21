@@ -3,6 +3,9 @@ package yardarm
 // Builtin is the catalog of the kit's own codes. A tool puts the ones it reports in its own
 // catalog with Catalog.Use. docs/codes.md is Builtin's page; its tool name is the placeholder
 // TOOL, which a tool's own page replaces with the tool's name.
+//
+// Builtin and its codes are shared by every package of a program. Read them and do not change
+// them: a tool declares codes of its own in a catalog of its own.
 var Builtin = NewCatalog("TOOL")
 
 // The kit's codes for a wrong call. FlagError makes the first three from the flag package's

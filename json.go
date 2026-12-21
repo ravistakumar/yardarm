@@ -42,15 +42,15 @@ type reportJSON struct {
 // reportJSONIn is reportJSON as UnmarshalJSON reads it: it tells a key that is missing from a
 // key with a zero value.
 type reportJSONIn struct {
-	Schema   *int      `json:"schema"`
-	Tool     string    `json:"tool"`
-	Version  string    `json:"version"`
-	Command  string    `json:"command"`
-	Status   *string   `json:"status"`
-	Exit     *int      `json:"exit"`
-	LastLine string    `json:"last_line"`
-	Findings []Finding `json:"findings"`
-	Data     any       `json:"data"`
+	Schema   *int            `json:"schema"`
+	Tool     string          `json:"tool"`
+	Version  string          `json:"version"`
+	Command  string          `json:"command"`
+	Status   *string         `json:"status"`
+	Exit     *int            `json:"exit"`
+	LastLine string          `json:"last_line"`
+	Findings []Finding       `json:"findings"`
+	Data     json.RawMessage `json:"data"`
 }
 
 // decodeJSON decodes b into v as json.Unmarshal does, but keeps numbers as json.Number, so a
@@ -133,8 +133,14 @@ func (f *Finding) unmarshalJSON(b []byte) error {
 	return nil
 }
 
-// marshal encodes the snapshot as the JSON report, compact.
-func (s *snapshot) marshal() ([]byte, error) {
+// marshal encodes the snapshot as the JSON report, compact. A panic while encoding, which only
+// the tool's data can cause (a MarshalJSON with a bug in it), is returned as an error.
+func (s *snapshot) marshal() (b []byte, err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			b, err = nil, fmt.Errorf("panic: %v", v)
+		}
+	}()
 	fs := s.findings
 	if fs == nil {
 		fs = []Finding{}
@@ -170,8 +176,9 @@ func isNil(v any) bool {
 }
 
 // final returns a snapshot of r and its JSON report, compact. When the tool's data cannot be
-// encoded, the report leaves it out and holds an Unclassified finding that says why, so that the
-// JSON is always written and its status says the run could not decide.
+// encoded, or panics while it is encoded, the report leaves it out and holds an Unclassified
+// finding that says why, so that the JSON is always written and its status says the run could
+// not decide.
 func (r *Report) final() (*snapshot, []byte) {
 	s := r.snap()
 	b, err := s.marshal()
@@ -233,7 +240,7 @@ func (r *Report) unmarshalJSON(b []byte) error {
 	r.Tool.Name = j.Tool
 	r.Tool.Version = j.Version
 	r.Command = j.Command
-	r.Data = j.Data
+	r.Data = dataFrom(j.Data)
 	r.Summary = ""
 	if status == Done {
 		s := &snapshot{tool: r.Tool, findings: sorted}
@@ -242,7 +249,17 @@ func (r *Report) unmarshalJSON(b []byte) error {
 	return nil
 }
 
-// summaryFrom returns the summary that the done last line line holds, so that a decoded report
+// dataFrom returns the "data" of a JSON report as a decoded report holds it: the JSON itself,
+// compact, or nil when the report has no data or has null as its data.
+func dataFrom(raw json.RawMessage) any {
+	var b bytes.Buffer
+	if err := json.Compact(&b, raw); err != nil || b.Len() == 0 || b.String() == "null" {
+		return nil // the decoder has checked raw, so only an empty raw fails here
+	}
+	return json.RawMessage(b.Bytes())
+}
+
+// summaryFrom returns the summary that the done last line holds, so that a decoded report
 // gives the same last line again; "" when line is not such a line or says "no findings".
 func (s *snapshot) summaryFrom(line string) string {
 	body, ok := strings.CutPrefix(line, toolPrefix(s.tool.Name)+Done.Phrase()+": ")

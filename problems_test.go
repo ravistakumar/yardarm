@@ -115,8 +115,41 @@ func TestProblemsCatalogOrder(t *testing.T) {
 	}
 }
 
-// TestBuiltinProblems checks the kit's own codes. builtin.go belongs to the controller: when this
-// fails, fix the code there, not the check.
+// TestCatalogAddCopies checks that Add keeps a copy of its own: changing the Advice or the
+// Example the caller still holds does not change the code in the catalog.
+func TestCatalogAddCopies(t *testing.T) {
+	code := goodCode()
+	p := NewCatalog("t").Add(code)
+	code.Advice[0] = "changed"
+	code.Example["key"] = "changed"
+	delete(code.Example, "suggestion")
+	want := goodCode()
+	if !reflect.DeepEqual(p.Advice, want.Advice) || !reflect.DeepEqual(p.Example, want.Example) {
+		t.Errorf("the code in the catalog changed with the caller's: Advice %q, Example %v", p.Advice, p.Example)
+	}
+}
+
+// TestCatalogZero checks that a zero Catalog is an empty catalog, as a zero Report is an empty
+// report.
+func TestCatalogZero(t *testing.T) {
+	var c Catalog
+	defer func() {
+		if v := recover(); v != nil {
+			t.Fatalf("a zero Catalog panics: %v", v)
+		}
+	}()
+	if _, ok := c.Lookup("unknown-key"); ok || len(c.Codes()) != 0 || c.Problems() != nil || c.Tool() != "" {
+		t.Errorf("a zero Catalog is not empty")
+	}
+	p := c.Add(goodCode())
+	c.Use(UnknownFlag)
+	if got, ok := c.Lookup("unknown-key"); !ok || got != p || len(c.Codes()) != 2 {
+		t.Errorf("a zero Catalog does not keep what is added: %v", c.Codes())
+	}
+}
+
+// TestBuiltinProblems checks the kit's own codes. When it fails, fix the code in builtin.go, not
+// the check.
 func TestBuiltinProblems(t *testing.T) {
 	if got := Builtin.Problems(); got != nil {
 		t.Errorf("Builtin.Problems() =\n%s", strings.Join(got, "\n"))
