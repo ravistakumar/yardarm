@@ -69,35 +69,44 @@ codes of the example are in `examples/cfgcheck/conf/codes.go`.
    	ID:      "missing-equals",
    	Kind:    yardarm.KindInput,
    	Finding: "missing '=' after {name}",
-   	Advice:  []string{"expected '{insert}'", "write {name}=VALUE"},
-   	Write:   "insert",
+   	Advice:  []string{"did you mean {suggestion}?", "write {name}=VALUE"},
+   	Write:   "suggestion",
    	Means:   "A line has no '=' between the name and the value.",
    	Fix:     "Write '=' between the name and the value.",
-   	Example: map[string]any{"name": "PORT", "insert": "="},
+   	Example: map[string]any{"name": "PORT", "suggestion": "PORT=8080"},
    })
    ```
 
    - `Finding` says what is wrong in one lower-case clause with no full stop, with a word for the
-     kind of error: unknown, missing, invalid, unexpected, unclosed, duplicate.
+     kind of error: unknown, missing, invalid, unexpected, unclosed. `duplicate` alone is not one
+     of the words `CheckCatalog` looks for, so cfgcheck writes `unexpected duplicate key`.
    - `Advice` holds what to write instead. The first template whose fields are all set is used.
-     For a replacement write `did you mean {suggestion}?`; for a short insertion `expected
-     '{insert}'`. Agents and message checkers read those two forms. Put a fallback after it
-     without the literal, such as `the variables are {names}`.
+     For a replacement write `did you mean {suggestion}?`. For an insertion write `expected
+     '{insert}'` and give the place a length of 0: a reader of the text inserts what `expected`
+     names, so a place that replaces bytes would make the text and the JSON disagree. Agents
+     and message checkers read those two forms. Put a fallback after it without the literal,
+     such as `the variables are {names}`.
    - `Write` names the field that holds the literal, and the first advice must use it. A program
      reading the JSON writes that value at the place; an agent reading text sees it in the advice.
    - `Means` (one or two sentences) and `Fix` (one sentence) are for the codes page and the skill.
-   - `Example` has a value for every field the templates use (`tool` is filled for you).
+   - `Example` has a value for every field the templates use (`tool` is filled for you). Write
+     literals in it: a package variable from another file makes Go set the code up later, and
+     the code moves down the codes page.
    - In text, a field value longer than 64 bytes is cut in the middle; the value `Write` names
      is never cut, and the JSON keeps every value whole.
 6. **Report it at the place the literal goes.** `Span(n)` is the bytes that `write` replaces; 0
-   means insert. Here the space after the name is replaced by `=`:
+   means insert. Here the whole line is replaced by the line with `=` in it:
 
    ```go
    if sp := strings.IndexByte(line, ' '); sp > 0 {
-   	r.Add(MissingEquals.At(yardarm.At(path, i+1, sp+1).Span(1),
-   		"name", line[:sp], "insert", "="))
+   	r.Add(MissingEquals.At(yardarm.At(path, i+1, 1).Span(len(line)),
+   		"name", line[:sp], "suggestion", line[:sp]+"="+line[sp+1:]))
    }
    ```
+
+   A first try of this code said `expected '='` at the space, with `Span(1)`. The JSON replaced
+   the space and gave `PORT=8080`; a reader of the text, who inserts `=` at column 5, gets
+   `PORT= 8080`. `CheckAdvice` applies the JSON only and passed, so read the text line yourself.
 
    For a `did you mean`, fill the suggestion with `yardarm.Suggest(word, candidates)`: it returns
    "" when nothing is close, and the fallback advice is used. In the trial, a name with no close
@@ -128,13 +137,13 @@ codes of the example are in `examples/cfgcheck/conf/codes.go`.
 
    ```text
    $ envcheck check testdata/no-equals.env
-   testdata/no-equals.env:2:5: input: missing '=' after PORT; expected '=' [missing-equals]
+   testdata/no-equals.env:2:1: input: missing '=' after PORT; did you mean PORT=8080? [missing-equals]
    envcheck: refused: 1 finding; first: missing-equals (exit 1)
    exit 1
    ```
 
    With `--json`, the finding has `"place": {"file": "testdata/no-equals.env", "line": 2,
-   "column": 5, "length": 1}` and `"write": "="`.
+   "column": 1, "length": 9}` and `"write": "PORT=8080"`.
 
 Done when `go vet ./...` and `go test ./...` pass and the generated files are committed with the
 code. In the yardarm repository: `make check` exits 0. A new file in `examples/cfgcheck/testdata`

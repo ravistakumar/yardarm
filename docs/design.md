@@ -141,5 +141,7 @@ authors of Rattle have not reviewed it.
 
 yardarm shares its repository standard and its link checker with
 [throwline](https://github.com/ravistakumar/throwline), a tool that adds one tested hint when an
-agent's command fails. Its slip kinds and word lists match slipcatch, a message lab by the same
-author that is not published yet. [NOTICE](../NOTICE) lists the files adapted from throwline.
+agent's command fails. Its slip kinds and word lists match
+[slipcatch](https://github.com/ravistakumar/slipcatch), a message lab by the same author;
+[slipcatch.md](slipcatch.md) says where the two differ. [NOTICE](../NOTICE) lists the files adapted
+from throwline.

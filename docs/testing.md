@@ -4,8 +4,8 @@
 plants one small slip at a time in a call or a file that the tool accepts, and holds every run to
 the rules of [format.md](format.md): an exit status from 0 to 3, a last line that agrees with it,
 lines of at most 200 bytes on stderr, a refusal that names the slip or its place in the first 200
-bytes, and advice whose literal to write gives back the good result. Its slips and word lists are
-those of slipcatch ([slipcatch.md](slipcatch.md)).
+bytes, and advice whose literal to write gives back the good result. Its kinds of slip and its
+word lists are those of slipcatch ([slipcatch.md](slipcatch.md) says where the two differ).
 
 The example tool's tests use every check:
 [examples/cfgcheck](../examples/cfgcheck/README.md). This page uses its real output.
@@ -32,6 +32,10 @@ So that `Main` works, keep `main` to one line and put the tool in `run`:
 ```go
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 ```
+
+Every check calls the tool many times, and each call is two runs. A tool that changes something as
+it runs, such as a file it writes, must start each run from the same state, or its second run reads
+as unstable: wrap `run` in a function that puts the state back first.
 
 ## The checks
 
@@ -60,15 +64,17 @@ run that does not exit 0, a missing JSON flag where the check needs the report, 
 
 In text form (stdout does not start with `{`):
 
-- a run that does not exit 0 writes something on stderr;
-- every line on stderr is at most 200 bytes;
+- stderr is not empty: every run ends with a last line there, done or not;
+- every line on stderr is at most 200 bytes. The kit itself goes over when a place alone leaves no
+  room, such as a long absolute path, so give the tool short relative paths in a test;
 - stderr is valid UTF-8 and holds no control character but the tab;
 - the last line on stderr has the form `TOOL: STATUS: SUMMARY (exit N)`, with the phrase and the
   number of the exit status, and the merged output ends with it (so the tool writes its result on
   stdout before the report).
 
 In JSON form, stdout is a JSON report whose `exit` and `status` are the exit status, whose
-findings' kinds give that status, and whose `last_line` has the form above; stderr is empty.
+findings' kinds give that status, and whose `last_line` is at most 200 bytes, has the form above
+and agrees with the exit status; stderr is empty.
 
 ### Slips in the arguments: `CheckArgSlips`
 
@@ -76,8 +82,9 @@ findings' kinds give that status, and whose `last_line` has the form above; stde
 
 - **flag-typo**: in each `--long` option, two adjacent letters of its name swapped;
 - **subcommand-typo**: the same in the subcommand, `o.Subcommand`;
-- **missing-value**: the value after an option in `o.TakesValue` dropped, unless the token after
-  that value is protected or there is none;
+- **missing-value**: the value after an option in `o.TakesValue` dropped, so that the option takes
+  the next argument as its value. No slip is made when that argument is protected or there is
+  none, or when the option holds its value in one argument (`--max-bytes=4096`);
 - **missing-operand**: the last operand dropped;
 - **swap**: two adjacent arguments swapped.
 
@@ -109,7 +116,9 @@ occurrence counts, in comments and strings too.
 
 The check writes each slipped copy over the file at `path`, runs the call, and puts the file back
 as it was before it returns, also after a failure. Give it a copy in `t.TempDir()`, so that a test
-killed halfway leaves nothing behind. Each slip's run must be harmless, or refused with **exit 1**
+killed halfway leaves nothing behind, and keep the copy's name short: change to that folder with
+`t.Chdir` and pass the relative name, because the tool prints the path in every finding and a long
+absolute path can take a line past 200 bytes. Each slip's run must be harmless, or refused with **exit 1**
 (a slip in a file is not a usage error), nothing on stdout (or the control's), and the place
 `PATH:LINE` in the first 200 bytes, where PATH is the path as given or its base name and LINE is at
 most `o.Lines` (default 1) from the slip's line. When the first finding of the JSON report has a
@@ -143,7 +152,10 @@ as the largest limit, so a run that read only part of its input cannot say done.
 - a code, other than a note, whose ID holds one of the `SuccessWords`, such as `not-done`: the last
   line of a run that does not exit 0 names the ID of its first finding;
 - a refusal code (kind `usage`, `input` or `conflict`) whose finding template has none of the
-  `KindWords`, the words that say what kind of error it is;
+  `KindWords`, the words that say what kind of error it is: `unknown`, `invalid`, `unexpected`,
+  `expected`, `missing`, `unclosed` and the others in the list. `duplicate` is not one of them, so
+  cfgcheck writes `unexpected duplicate key`. A test that accepts another word calls
+  `CatalogProblems` and leaves out the lines it accepts;
 - a code whose line, rendered from its `Example`, is longer than 200 bytes. The line is rendered
   with no place for the kinds `usage`, `limit`, `unavailable` and `internal`, and at
   `file.conf:10:5` for the others.
@@ -152,9 +164,9 @@ as the largest limit, so a run that read only part of its input cannot say done.
 
 | Field | What it says |
 | --- | --- |
-| `JSON` | The flag that asks for the JSON report, such as `--json`. The slip and advice checks need it. |
+| `JSON` | The flag that asks for the JSON report, such as `--json`. The slip and advice checks need it. It goes into the call as one argument, so write a flag that takes a value with it: `--format=json`. |
 | `Subcommand` | The subcommand as `args` spells it, such as `check`; `""` for a tool without one. The JSON flag goes right after the subcommand, or first. |
-| `TakesValue` | The options that take their value in the next argument, such as `--max-bytes`. Each gives a missing-value slip. |
+| `TakesValue` | The options that take their value in the next argument, such as `--max-bytes`. Each gives a missing-value slip when another argument follows the value. |
 | `Protect` | Tokens that slips never edit, drop or move, besides the built-in ones: `-n`, `--dry-run`, `--check`, `--offline`, every `--no-*` option, `--` and `-i`. |
 | `Max`, `Seed` | Run at most `Max` slips, chosen with `Seed`; 0 runs them all. |
 | `Lines` | How far the line a refusal names may be from a file slip's line; 0 means 1. |
@@ -178,7 +190,7 @@ the slips, the line starts `yardtest: S of A argument slips of "ARGS", seed N:`.
 test errors the check reported; a passing check says `0 problems`.
 
 The example's lines, from `make measure`, which runs the example's slip, limit, advice and catalog
-checks and prints only these lines (run on 2026-12-19 with Go 1.27.0 on macOS, arm64):
+checks and prints only these lines (run on 2026-12-21 with Go 1.27.0 on macOS, arm64):
 
 ```text
 $ make measure
@@ -288,6 +300,13 @@ make gen-check  # fail when one is not current; part of make check
 
 Put `Golden` in the test's name, as above, so that both targets find it. After `make gen`, read the
 diff and commit the files with the change that caused them.
+
+The golden test of a skill also holds its name and description to the rules of the Agent Skills
+format, since a loader may turn away a skill that breaks them. `Catalog.Skill` panics when
+`SkillInfo.Name` is not 1 to 64 lower-case letters, digits and single hyphens between them, and when
+`SkillInfo.Description` is empty or longer than 1024 characters, counted with each run of white
+space as one space. Keep the name equal to the name of the skill's folder: the format asks for
+that, and the kit cannot see the folder.
 
 ## Other helpers
 

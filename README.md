@@ -1,6 +1,7 @@
 # yardarm
 
 [![CI](https://github.com/ravistakumar/yardarm/actions/workflows/ci.yml/badge.svg)](https://github.com/ravistakumar/yardarm/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/ravistakumar/yardarm.svg)](https://pkg.go.dev/github.com/ravistakumar/yardarm)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/go-1.25%2B-00ADD8.svg)](go.mod)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)
@@ -47,10 +48,12 @@ go get github.com/ravistakumar/yardarm
 yardarm is the reporting layer of a command-line tool or an MCP server. A run collects findings
 into one report; at the end the report is written as text on stderr for a reader, or as JSON on
 stdout for a program, and its status is the exit status. It uses only the standard library and
-parses no flags itself, so it works beside `flag`, Cobra or anything else.
+parses no flags itself, so it works beside `flag`, Cobra or anything else. It is not a flag parser,
+a logging framework or a checker of other tools' messages:
+[what yardarm does not do](docs/design.md#what-yardarm-does-not-do) has the list.
 
-> Status: v0.1 release candidate, not published. See [Status](#status) for what is verified and
-> what is not.
+> Status: v0.1, not released yet. It is tested on macOS; nothing has run on Linux yet, and no
+> agent or MCP client has used it. See [Status](#status) for what is verified and what is not.
 
 ## A tool with one code
 
@@ -116,7 +119,8 @@ planets when it did not. With `r.JSON = true` (from the tool's own `--json` flag
 is written as JSON on stdout, where the literal to write, `Mars`, and its place, argument 2, are
 data. A panic in the function becomes an `internal-panic` finding, so a bug reads as "could not tell"
 (exit 3), never as a refusal of the input; a refusal found before the panic still stands (exit 1). The catalog
-`codes` is what the codes page, the generated skill and the catalog test are made from.
+`codes` is what the codes page, the generated skill and the catalog test are made from;
+`codes.Use(yardarm.InternalPanic)` adds a code of the kit to it.
 
 ## Exit statuses
 
@@ -179,8 +183,20 @@ in a command-line tool or an MCP server, one to add an error code.
 | [report-errors-for-agents](skills/report-errors-for-agents/SKILL.md) | To adopt yardarm in a Go command-line tool or MCP server: codes, `Run`, `FlagError`, `--json`, the yardtest checks, the generated page and skill | Go 1.25 or later |
 | [add-an-error-code](skills/add-an-error-code/SKILL.md) | To add or change one code in a tool that uses yardarm, with a planted-slip test that proves its advice | Go 1.25 or later, a tool that uses yardarm |
 
+To add them to a project by hand, copy the two folders under `skills/` into `.agents/skills/` of
+that project, or into `.claude/skills/` for Claude Code. The installer of the open skills
+ecosystem should do the same from the public repository; it needs Node.js, and it has not been
+tried on this repository:
+
+```sh
+npx skills add ravistakumar/yardarm --skill report-errors-for-agents --skill add-an-error-code
+```
+
 ## Documentation
 
+- The API reference, with runnable examples: [yardarm](https://pkg.go.dev/github.com/ravistakumar/yardarm)
+  and [yardtest](https://pkg.go.dev/github.com/ravistakumar/yardarm/yardtest) on pkg.go.dev, or
+  `go doc -all .` and `go doc -all ./yardtest` in a clone
 - [docs/format.md](docs/format.md): the finding line, the cut line, the last line, the JSON form,
   kinds and statuses, templates, places and the round trip
 - [docs/design.md](docs/design.md): the rules, why each exists, and what yardarm does not do
@@ -188,31 +204,37 @@ in a command-line tool or an MCP server, one to add an error code.
 - [docs/codes.md](docs/codes.md): the kit's own codes (generated)
 - [docs/mcp.md](docs/mcp.md): the report as an MCP tool result
 - [docs/cobra.md](docs/cobra.md): the kit beside Cobra
-- [docs/slipcatch.md](docs/slipcatch.md): what yardtest shares with slipcatch, a message lab by the
-  same author, and where it differs
+- [docs/slipcatch.md](docs/slipcatch.md): what yardtest shares with
+  [slipcatch](https://github.com/ravistakumar/slipcatch), a message lab by the same author, and
+  where it differs
 - [docs/releasing.md](docs/releasing.md): how a release is made
 
 ## Status
 
-v0.1 is a release candidate, and nothing is published: there is no tag or release yet, so the
-`go get` line above does not work yet, and the API may still change before v0.1.0.
+v0.1 is not released yet: there is no tag, so the `go get` line above fetches the newest commit of
+the main branch as a pseudo-version (`v0.0.0-<date>-<commit>`), and the API may still change before
+v0.1.0.
 
-Checked on 2026-12-19 with Go 1.27.0 on macOS (arm64):
+Checked on 2026-12-21 with Go 1.27.0 on macOS (arm64):
 
 - `make check` passes: formatting, `go vet`, the tests of the kit, of yardtest and of the examples,
   the build, and the generated files;
 - `go test -race ./...` passes;
+- the tests also pass with Go 1.26.5, and with `GOEXPERIMENT=nojsonv2`, which builds the older
+  `encoding/json` code that Go 1.25 and 1.26 use;
+- the kit, yardtest, the examples and their tests compile for Linux (amd64 and arm64), and
+  `go vet` passes there; nothing has run on Linux;
 - the outputs on these pages were pasted from runs of the code as it is, and run again to compare;
 - `make demo-check` passes: the demo prints its transcript byte for byte;
 - `make cobra` passes offline: the Cobra example's vet, tests and build;
-- `sh scripts/links.sh` finds no broken link (145 checked).
+- `make links` finds no broken link or anchor in the Markdown files.
 
 What has not been run is under [Not run yet](#not-run-yet).
 
 ## Measured
 
 `make measure` runs yardtest's checks on the example tool, cfgcheck, and prints one summary line per
-check ([docs/testing.md](docs/testing.md) explains them). On 2026-12-19, with Go 1.27.0 on macOS
+check ([docs/testing.md](docs/testing.md) explains them). On 2026-12-21, with Go 1.27.0 on macOS
 (arm64):
 
 ```text
@@ -240,12 +262,16 @@ one tool's numbers on its own test files, not a benchmark.
 
 ## Not run yet
 
-- **The GitHub workflows.** CI (Linux and macOS), the oldest-Go job and the release workflow have
-  not run: the repository is not published yet.
-- **Linux, and Go 1.25.** The oldest Go that `go.mod` allows is 1.25; the runs behind these pages
-  used Go 1.27.0 on macOS.
+- **The GitHub workflows.** CI (Linux and macOS), the oldest-Go job and the release workflow had
+  not run when this was written, before the repository's first push.
+- **Linux, and Go 1.25.** The oldest Go that `go.mod` allows is 1.25.0. The runs behind these pages
+  used Go 1.27.0 and 1.26.5 on macOS; for Linux the code was compiled and vetted, not run.
+- **Installing from the network.** `go get`, the pages on pkg.go.dev and `npx skills add` need the
+  public repository; none was tried. The skills' trial tool used a clone and a `replace` line.
 - **`make vulncheck`.** govulncheck needs the network, which these runs did not have.
-- **slipcatch on cfgcheck.** yardtest plants slipcatch's slips and uses its word lists
+- **A real MCP client.** The MCP example is tested with lines written from the specification; no
+  agent host or SDK has talked to it ([docs/mcp.md](docs/mcp.md)).
+- **slipcatch on cfgcheck.** yardtest plants slipcatch's kinds of slip and uses its word lists
   ([docs/slipcatch.md](docs/slipcatch.md)), but slipcatch itself has not scored cfgcheck.
 - **An agent acting on the output.** The checks follow the advice the way a program would; no
   coding agent has been measured fixing input from these reports, and the skills' trigger evals

@@ -42,8 +42,10 @@ an error the tool does not classify gives exit status 3, never 0 or 1.
 
 **The kit has no reach of its own.** The root module uses the standard library only. The kit
 uses no network, writes no file, reads no environment variable and keeps no state beyond the
-`Builtin` catalog. `Run` turns a panic into a finding that holds the panic's value; no stack trace
-reaches the text or the JSON.
+`Builtin` catalog: it writes only to the writers a tool gives it. `TestKitImports` fails when a
+file of the kit imports a package outside a fixed list, which holds no `os`, `net` or `syscall`
+package. `Run` turns a panic into a finding that holds the panic's value; no stack trace reaches
+the text or the JSON.
 
 **What a tool puts in a field is printed.** The kit does not know a secret from a file name:
 `Report.AddError` puts the error's whole text in the finding, so an error that holds a token (in a

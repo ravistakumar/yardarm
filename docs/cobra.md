@@ -134,7 +134,7 @@ cfgcheck: done: 1 file, 2 sections, 5 keys (exit 0)
 In `examples/cobra`, offline, with Cobra and pflag from the module cache:
 
 ```sh
-go vet ./... && go test ./... && go build ./...
+go vet ./... && go test ./... && go build -o /dev/null ./...
 ```
 
 - `TestPflagMessages` and `TestShorthands` pin each pflag message above and the error type it

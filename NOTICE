@@ -30,6 +30,9 @@ Copyright 2026 Ravi Subedi, licensed under the Apache License, Version 2.0:
   bug_report.yml, feature_request.yml, and misleading_message.yml from wrong_hint.yml): from
   throwline's files of the same names.
 - docs/releasing.md: the release procedure, from throwline docs/releasing.md, without the archives.
+- examples/demo/run.sh, scripts/demo-check.sh and scripts/demo-gif.py: the demo, its transcript
+  check and the GIF renderer, from throwline's files of the same names; their header comments say so.
+- evals/README.md: how the trigger evals are run, from throwline evals/README.md.
 - AGENTS.md, CLAUDE.md, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, llms.txt and context7.json: the
   structure and some sentences, from throwline's files of the same names.
 - CODE_OF_CONDUCT.md: from throwline CODE_OF_CONDUCT.md, which is adapted from the Contributor

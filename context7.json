@@ -11,6 +11,6 @@
     "End main with os.Exit(yardarm.Run(tool, os.Stdout, os.Stderr, func(r *yardarm.Report) { ... })), and set r.JSON from the tool's own --json flag.",
     "Exit statuses: 0 done; 1 refused (kinds input and conflict); 2 usage error (kind usage); 3 could not tell (kinds limit, unavailable and internal). A limit never gives 1.",
     "Advice that offers a literal reads \"did you mean {x}?\" or \"expected '{x}'\", and Write names the field x, so a program can apply it from the JSON.",
-    "Test a tool with the yardtest package: CheckCatalog, CheckArgSlips, CheckFileSlips, CheckAdvice and CheckLimits; keep generated pages current with yardtest.Golden and make gen."
+    "Test a tool with the yardtest package: CheckCatalog, CheckArgSlips, CheckFileSlips, CheckAdvice and CheckLimits; keep generated pages current with yardtest.Golden, and rewrite them with YARDARM_UPDATE=1 go test -run Golden ./..."
   ]
 }

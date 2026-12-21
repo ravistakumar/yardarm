@@ -2,7 +2,7 @@
 name: report-errors-for-agents
 description: Adopts yardarm, a Go library, in a Go command-line tool or MCP server whose user is an agent, so that every run ends in one report - findings with a stable code, a place and the literal to write, lines of at most 200 bytes, a --json form, and exit statuses 0 done, 1 refused, 2 usage error, 3 could not tell - with yardtest checks that plant slips and try the advice. Use when someone asks to make a Go CLI's errors readable for agents, to give it stable error codes, exit codes or JSON output, to report flag errors with "did you mean", to add yardarm or yardtest, or to generate a codes page or an Agent Skill from a tool's errors. Skip it for one error code in a tool that already uses yardarm (use add-an-error-code), for a tool written in another language, for logging, and for fixing an error that some other tool printed.
 license: Apache-2.0
-compatibility: Needs Go 1.25 or later and a Go module for the tool. yardarm uses the standard library only. Not yet published, so go get needs the published module or a replace directive to a clone. Tried on macOS; no network needed once the module is present.
+compatibility: Needs Go 1.25 or later and a Go module for the tool. yardarm uses the standard library only. Tried on macOS with a clone of the repository and a replace line; go get from the network was not tried. No network is needed once the module is present.
 metadata:
   project: yardarm
   version: "0.1.0"
@@ -19,8 +19,10 @@ can.
 
 ## Steps
 
-1. **Add the module.** `go get github.com/ravistakumar/yardarm` once it is published (not tried:
-   it is not published yet). Until then, a clone and a `replace` line in `go.mod`:
+1. **Add the module.** In the tool's module, `go get github.com/ravistakumar/yardarm`. Before
+   the first release (v0.1.0) that gives the newest commit of the main branch, as a
+   pseudo-version. The trial did not use the network: it had a clone beside the tool and these
+   lines in `go.mod`, then ran `go mod tidy`:
 
    ```text
    require github.com/ravistakumar/yardarm v0.0.0
@@ -61,7 +63,10 @@ can.
 
    Kinds: `KindUsage` (the call is wrong, exit 2), `KindInput` and `KindConflict` (exit 1),
    `KindLimit`, `KindUnavailable` and `KindInternal` (exit 3), `KindNote` (never changes the exit).
-   To add more codes later, follow the add-an-error-code skill.
+   `Use` lists what the codes page and the skill show, so name every kit code a run can report:
+   `InternalPanic` (from `Run`), `Unclassified` (from `AddError`), and `TimeLimit` too when the
+   tool passes a context's error to `AddError`. To add more codes later, follow the
+   add-an-error-code skill.
 
 3. **End every run through the report.** Keep `main` to one line, so tests can call `run`:
 
@@ -83,22 +88,37 @@ can.
 
 4. **Turn flag errors into findings.** Give the flag set `flag.ContinueOnError` and
    `io.Discard`, and pass its error to `FlagError` with the index in `os.Args` of the first
-   argument you parsed (2 after a subcommand):
+   argument you parsed (2 after a subcommand). Look for `flag.ErrHelp` first: `-h` is a done
+   run, not an error:
 
    ```go
    set := flag.NewFlagSet("check", flag.ContinueOnError)
    set.SetOutput(io.Discard)
    jsonOut := set.Bool("json", false, "write the report as JSON on stdout")
    if err := set.Parse(args[1:]); err != nil {
-   	if f, ok := yardarm.FlagError(set, args[1:], 2, err); ok {
+   	if errors.Is(err, flag.ErrHelp) {
+   		var help strings.Builder
+   		set.SetOutput(&help)
+   		set.PrintDefaults()
+   		if r.JSON {
+   			r.Data = help.String() // a JSON caller reads the help in the report's data
+   		} else {
+   			io.WriteString(stdout, help.String())
+   		}
+   		r.Summary = "printed help"
+   	} else if f, ok := yardarm.FlagError(set, args[1:], 2, err); ok {
    		r.Add(f)
    	} else {
    		r.AddError(err)
    	}
    	return
    }
-   r.JSON = *jsonOut
+   r.JSON = r.JSON || *jsonOut
    ```
+
+   The `flag` package stops at the first operand, so in `check FILE --json` the flag is an
+   operand and `*jsonOut` is false. Keeping what step 3 read (`r.JSON || *jsonOut`) still
+   answers that caller in JSON; cfgcheck's `parse` goes further and takes flags after operands.
 
    For a wrong command use `UnknownCommand` with `yardarm.Suggest(cmd, commands)`; for operands,
    `MissingOperand` or `ExtraOperand` with a short `usage`; for a path that does not exist,
@@ -161,6 +181,9 @@ can.
    `testdata/good.env has no file slips, so nothing was checked`). Add `CheckLimits` with a
    ladder of limits when the tool has one. Name in `TakesValue` the flags that take a value.
    `TestGoldenSkill` writes an Agent Skill that teaches agents your tool, with its error table.
+   The Agent Skills format takes a `Name` of 1 to 64 lower-case letters, digits and single
+   hyphens, equal to the folder's name, and a `Description` of 1 to 1024 characters. `Skill`
+   panics on any other, so this test fails instead of writing a skill a loader turns away.
 
 8. **Generate the codes page and the skill**, then run every test:
 
@@ -209,7 +232,8 @@ exit 0
 
 `envcheck check --json testdata/typo.env` wrote the same finding on stdout as JSON, with
 `"status": "refused"`, `"exit": 1`, the place `{"file": "testdata/typo.env", "line": 2, "column":
-1, "length": 4}` and `"write": "PORT"`, and nothing on stderr.
+1, "length": 4}` and `"write": "PORT"`, and nothing on stderr. `envcheck check -h` printed the
+flag list on stdout and ended with `envcheck: done: printed help (exit 0)`.
 
 ## The worked example: cfgcheck
 
@@ -248,9 +272,13 @@ cfgcheck: could not tell: size-limit; nothing was found wrong (exit 3)
 - **Input in the summary.** No file names or values in `r.Summary`.
 - **A flag set that prints.** Without `set.SetOutput(io.Discard)`, the trial printed the flag
   package's `flag provided but not defined: -jsno` and its whole usage above the finding.
+- **Help as an error.** Without the `flag.ErrHelp` branch of step 4, `envcheck check -h` ended
+  with `envcheck: internal: flag: help requested [unclassified-error]` and exit 3.
+- **Losing `--json` after the flags parse.** With `r.JSON = *jsonOut`, `envcheck check nope.env
+  --json` answered in text, because `flag` had stopped at `nope.env`.
 
 ## Untested
 
-`go get` of the published module (not published yet); Linux and Windows for this trial; a real
-agent reading the output of a tool adopted this way. Cobra and MCP have examples in the repository
-(`examples/cobra`, `examples/mcp`); this trial did not use them.
+`go get` of the module from the network (the trial used a clone and a `replace` line); Linux and
+Windows for this trial; a real agent reading the output of a tool adopted this way. Cobra and MCP
+have examples in the repository (`examples/cobra`, `examples/mcp`); this trial did not use them.

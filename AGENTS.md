@@ -14,7 +14,7 @@ can trust what a tool built with it says. The binding description of the output 
 
 | Path | What it is |
 | --- | --- |
-| `*.go` at the root | The kit, package `yardarm`: statuses, kinds and places (`yardarm.go`), codes and catalogs (`code.go`), findings (`finding.go`), the report and its two forms (`report.go`), the MCP result (`mcp.go`), `Suggest` and `FlagError` (`usage.go`), the codes page and the skill (`page.go`) |
+| `*.go` at the root | The kit, package `yardarm`: statuses, kinds and places (`yardarm.go`), codes and catalogs (`code.go`), templates (`template.go`), findings (`finding.go`), the report (`report.go`), its text form (`text.go`) and its JSON form (`json.go`), the MCP result (`mcp.go`), `Suggest` and `FlagError` (`usage.go`), the codes page and the skill (`page.go`) |
 | `builtin.go` | The kit's own codes, such as `unknown-flag` and `time-limit` |
 | `yardtest/` | The test helpers: planted slips, advice that must work, limits, the rules of the text form |
 | `examples/cfgcheck/` | The example tool, a checker for `.conf` files, with its codes in `examples/cfgcheck/conf` |
@@ -106,5 +106,5 @@ no line saying that a tool wrote the change. The person who submits a change ans
 
 ## Where things stand
 
-v0.1 is a release candidate and is not published. The README's [Status](README.md#status) says what
-is verified and what is not.
+v0.1 is not released yet: there is no tag. The README's [Status](README.md#status) says what is
+verified and what is not.

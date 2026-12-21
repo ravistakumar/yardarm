@@ -19,8 +19,8 @@ fetch it at any time, and anyone's `go get` makes it do so. **Check everything b
 tag.**
 
 Versions follow [Semantic Versioning](https://semver.org/): `vX.Y.Z`, or `vX.Y.Z-suffix` (for
-example `v0.1.0-rc.1`) for a pre-release, which the workflow marks as one and which `go get
-...@latest` does not choose.
+example `v0.1.0-rc.1`) for a pre-release, which the workflow marks as one. `go get ...@latest`
+prefers a release, but while the module has no release it chooses the newest pre-release.
 
 ## Where the version comes from
 
@@ -48,8 +48,9 @@ git push origin :refs/tags/v0.1.0-rc.1
 git tag -d v0.1.0-rc.1
 ```
 
-The module proxy may keep the version even so, which does no harm for a pre-release. Never reuse a
-pre-release tag once it has been pushed; if the trial fails, fix it and try `-rc.2`.
+The module proxy may keep the version even so, and until v0.1.0 exists a plain `go get` may choose
+it. So run the trial only on a commit you would let people use, and release v0.1.0 soon after.
+Never reuse a pre-release tag once it has been pushed; if the trial fails, fix it and try `-rc.2`.
 
 ## Steps
 
@@ -69,7 +70,9 @@ pre-release tag once it has been pushed; if the trial fails, fix it and try `-rc
 
    Keep `## [Unreleased]`, empty, for what comes next. The draft's notes are everything between
    `## [0.1.0] ...` and the next `## ` heading, published as written, so read the section as a
-   stranger would.
+   stranger would. In the same commit, bring the pages that speak of the release up to date: the
+   status note and the Status section of `README.md`, "Where things stand" in `AGENTS.md`, and
+   `metadata.version` in the two skills.
 3. **Get that commit onto `main`.** If `main` is protected, through a pull request:
 
    ```sh

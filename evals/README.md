@@ -26,7 +26,9 @@ sessions would be better.
 ## How to run them
 
 1. Install the two skills, and no other yardarm files, in the agent under test, in an empty
-   project that holds a small Go module, so that requests about "this Go tool" make sense.
+   project that holds a small Go module, so that requests about "this Go tool" make sense: copy
+   the two folders under `skills/` into that project's `.agents/skills/`, or `.claude/skills/`
+   for Claude Code.
 2. For each query, start a new session, send the query as the user's first message, and record
    whether the agent loaded the skill named by the file. Stop the session there; the eval is about
    the choice, not the work.

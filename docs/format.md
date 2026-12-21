@@ -35,7 +35,9 @@ A run ends with one report, written once by `Report.Finish` (or by `Run`, which 
 - **JSON form** (when `Report.JSON` is true, which a tool sets from its own flag, such as
   `--json`): one JSON object on **stdout**, and nothing on stderr.
 
-`Finish` returns the exit status, and the tool exits with it.
+`Finish` returns the exit status, and the tool exits with it. When the report cannot be written (a
+full disk, a closed pipe), a run that would have ended done returns 3 instead: nobody could read
+that report, so the run must not count as a pass. A run with any other status keeps it.
 
 ## Kinds and exit statuses
 
@@ -53,8 +55,10 @@ Each finding has a kind from a closed list. The kind says who must act, and deci
 
 The run's status is decided by its findings, in this order: any `usage` finding gives exit 2; else
 any `input` or `conflict` finding gives exit 1; else any `limit`, `unavailable` or `internal`
-finding gives exit 3; else exit 0. So a refusal stands when a limit was also met, and a limit, a
-missing service, a panic or an error the tool did not classify never gives 1 or 2.
+finding gives exit 3; else exit 0. So a refusal stands when a limit was also met, or when the tool
+panicked after it found the refusal. By themselves, a limit, a missing service, a panic and an error
+the tool did not classify give 3, never 1 or 2. A finding built by hand with a kind that is not in
+the list is replaced by an `unclassified-error` finding, of kind `internal`, that says so.
 
 | Exit | Status (`status` in JSON) | Phrase (the last line) |
 | --- | --- | --- |
@@ -162,8 +166,10 @@ TOOL: cut: WHAT; WHOLE
 ```
 
 WHAT is `1 value shortened`, `N values shortened`, `N findings not shown`, or both joined by
-` and `. WHOLE is the tool's `Tool.Whole`, such as `rerun with --json for all of it`, or `the JSON
-report has all of it` when the tool sets none. The JSON form is never cut.
+` and `. The values counted are the field values that were cut, and those left out when step 3 cut
+the end of a finding clause; a clause cut in step 3 counts as one value when no value of its line
+was cut or left out. WHOLE is the tool's `Tool.Whole`, such as `rerun with --json for all of it`, or
+`the JSON report has all of it` when the tool sets none. The JSON form is never cut.
 
 `many.conf` has 25 keys that `[server]` does not know. The text shows the first 20; these are the
 last three lines it writes:
@@ -300,8 +306,14 @@ $ cfgcheck check --json testdata/typo-key.conf
 `Report.UnmarshalJSON` reads this form back, and is strict: a missing `schema` or one other than 1,
 a `status` that disagrees with `exit` or with the kinds of the findings, a finding with no `code`,
 or a kind outside the list above is an error. A decoded report's `Status()` equals its `status`; its
-text form is rendered from each finding's `finding` and `advice`; and a done report's summary is
-read back from `last_line`, so encoding a decoded report gives the same bytes again.
+text form is rendered from each finding's `finding` and `advice`; a done report's summary is read
+back from `last_line`; and `data` is kept as the JSON it was (`Report.Data` holds a
+`json.RawMessage`, for the reader to decode into a type of its own). So encoding a decoded report
+gives the same bytes again.
+
+A tool's `Report.Data` that cannot be encoded (a channel, a `MarshalJSON` that fails or panics) is
+left out of the JSON report, with an `unclassified-error` finding in its place, so that run never
+reads as done. The text form does not read the data.
 
 ## Codes and templates
 
@@ -339,7 +351,13 @@ does not set it.
 `write` is the literal text to write at the finding's place. A finding has one only when the code
 names a `Write` field and the advice it uses says that field's value, so the text and the JSON
 propose the same literal: the text in the forms `did you mean X?` (write X in place of what the
-finding names) and `expected 'X'` (insert X at the place).
+finding names) and `expected 'X'` (insert X at the place). Two cases need care:
+
+- For a flag written `--flag=value`, X is the whole argument, value included: the finding names
+  `--max-byts` and the advice says `did you mean --max-bytes=60?`.
+- `expected 'X'` reads as an insertion, so use it only with a place of length 0. When the fix
+  replaces text, give the place the length of what is replaced and write the advice as
+  `did you mean X?`.
 
 - **A place in a file** (`file`, `line`, `column`, `length`): on line `line`, replace the `length`
   bytes that start at byte column `column` with `write`. When `length` is 0, insert `write` there.
