@@ -11,7 +11,9 @@ import (
 // Options say how to plant slips in a call and how to judge the runs.
 type Options struct {
 	// JSON is the flag that asks the tool for its JSON report, such as "--json". The slip and
-	// advice checks need it: they read the literal to write, and its place, from the report.
+	// advice checks need it: they read the literal to write, and its place, from the report. It
+	// goes into the call as one argument, so a flag that takes a value is written with its
+	// value: "--format=json", not "--format json".
 	JSON string
 	// Subcommand is the subcommand as args spells it, such as "check", or "" for a tool without
 	// one. Its first occurrence in args is the subcommand. The JSON flag is put right after it,
@@ -19,7 +21,8 @@ type Options struct {
 	Subcommand string
 	// TakesValue lists the options that take their value in the next argument, spelled as args
 	// spells them, such as "--max-bytes". Each one gives a missing-value slip, unless no
-	// argument follows the value or the one that does is protected.
+	// argument follows the value or the one that does is protected. An option written with its
+	// value in one argument, "--max-bytes=4096", gives none.
 	TakesValue []string
 	// Protect lists tokens that slips never edit, drop or move, besides the built-in ones: -n,
 	// --dry-run, --check, --offline, every --no-* option, -- and -i. An option written with
@@ -45,7 +48,8 @@ func (o Options) subcommandAt(args []string) (i int, ok bool) {
 	return i, i >= 0
 }
 
-// builtinProtect are the tokens slips never change, as in slipcatch; every --no-* option too.
+// builtinProtect are the tokens slips never change, the same ones as in slipcatch; every --no-*
+// option too.
 var builtinProtect = []string{"-n", "--dry-run", "--check", "--offline", "--", "-i"}
 
 // protected reports whether slips must leave tok alone.
@@ -72,7 +76,7 @@ func (o Options) protected(tok string) bool {
 	return false
 }
 
-// Slip is one small mistake planted in a known-good call or file, as slipcatch plants them.
+// Slip is one small mistake planted in a known-good call or file. The kinds are slipcatch's.
 type Slip struct {
 	// Kind is the slip's kind. Argument slips: flag-typo, subcommand-typo, missing-value,
 	// missing-operand and swap. File slips: drop-close, drop-open, drop-separator, drop-quote
@@ -144,8 +148,8 @@ func roles(args []string, o Options) []int {
 //     before any "=") swapped, for each pair of letters that differ.
 //   - subcommand-typo: the same in the subcommand.
 //   - missing-value: the value after an option in TakesValue dropped, when it is a separate
-//     argument and another argument, not protected, follows it (slipcatch's amendment A6:
-//     otherwise a protected token such as --dry-run would become the option's value).
+//     argument and another argument, not protected, follows it. The option then takes that
+//     argument as its value, and a protected token such as --dry-run never becomes one.
 //   - missing-operand: the last operand dropped (not an option, an option's value or the
 //     subcommand; after "--" every argument is an operand).
 //   - swap: two adjacent arguments swapped, for each pair.

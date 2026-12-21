@@ -28,7 +28,7 @@ func LimitProblems(run func(limit int) Result, limits []int) []string {
 
 // CheckLimits reports each of LimitProblems as a test error, then logs one summary line:
 //
-//	yardtest: 6 limits from 16 to 1048576: 3 could not tell, 3 done, 0 problems
+//	yardtest: 137 limits from 1 to 1048576: 133 could not tell, 4 done, 0 problems
 //
 // With no limits, the line reads "yardtest: 0 limits: 0 could not tell, 0 done, 1 problem".
 func CheckLimits(t testing.TB, run func(limit int) Result, limits []int) {

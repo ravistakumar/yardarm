@@ -57,7 +57,7 @@ func TestRuns(t *testing.T) {
 	}
 }
 
-// TestArgSlips plants slipcatch's argument slips in a good call: each must be refused, naming the
+// TestArgSlips plants yardtest's argument slips in a good call: each must be refused, naming the
 // slip, and the literal its advice writes must give back the good result.
 func TestArgSlips(t *testing.T) {
 	args := []string{"check", "--max-bytes", "4096", good}

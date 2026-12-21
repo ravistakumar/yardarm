@@ -5,23 +5,39 @@
 // reads, and holds every run to yardarm's rules: exit status 0, 1, 2 or 3; a last line that
 // agrees with the exit status; lines of at most 200 bytes on stderr; a refusal that names the
 // slip, or its place, in the first 200 bytes; and advice whose literal to write gives back the
-// good result. The slips and the word lists are slipcatch's (s7 v1 and j1 v1), so a tool that
-// passes here meets slipcatch's checks of the same kinds.
+// good result. The kinds of slip and the word lists are those of slipcatch, a tool that scores
+// the error messages of command-line tools (its lists s7 v1 and j1 v1), so a tool that passes
+// here should do well in slipcatch's checks of the same kinds. docs/slipcatch.md says what the
+// two share and where they differ.
 //
 // Wrap the tool's run function, or a built program, in a Runner, and call the checks from a
 // test:
 //
 //	func TestSlips(t *testing.T) {
 //		tool := yardtest.Main(run) // func run(args []string, stdout, stderr io.Writer) int
-//		args := []string{"check", "--max-bytes", "4096", "testdata/good.conf"}
-//		o := yardtest.Options{JSON: "--json", TakesValue: []string{"--max-bytes"}}
-//		yardtest.CheckArgSlips(t, tool, args, o)
-//		yardtest.CheckFileSlips(t, tool, args, "testdata/good.conf", o)
+//		o := yardtest.Options{JSON: "--json", Subcommand: "check", TakesValue: []string{"--max-bytes"}}
+//		yardtest.CheckArgSlips(t, tool, []string{"check", "--max-bytes", "4096", "testdata/good.conf"}, o)
+//
+//		// CheckFileSlips rewrites the file it is given, so it gets a copy, in a temporary
+//		// folder where its name stays short.
+//		good, err := os.ReadFile("testdata/good.conf")
+//		if err != nil {
+//			t.Fatal(err)
+//		}
+//		t.Chdir(t.TempDir())
+//		if err := os.WriteFile("good.conf", good, 0o644); err != nil {
+//			t.Fatal(err)
+//		}
+//		yardtest.CheckFileSlips(t, tool, []string{"check", "good.conf"}, "good.conf", o)
 //	}
 //
 // Each Check function reports one test error per problem, then logs one summary line that
 // starts with "yardtest: ". Each has a Problems twin that returns the problems instead, for
 // tests of the checks themselves.
+//
+// Every check runs the tool many times, and each of those runs twice (see Result). A tool that
+// changes something as it runs, such as a file it writes, must start each run from the same
+// state: wrap its run function in one that puts the state back first.
 package yardtest
 
 import (
@@ -60,7 +76,10 @@ type Result struct {
 	Err error
 }
 
-// Runner runs the tool under test with args, which do not include the program's name.
+// Runner runs the tool under test with args, which do not include the program's name. The
+// Runners of Main and Exec run the tool twice for each call, so a tool whose second run meets
+// what its first run left behind (a file it wrote, say) reads as unstable: give such a tool a
+// run function that puts the state back before it starts.
 type Runner func(args []string) Result
 
 // Main returns a Runner for a tool's run function: the function that main calls with

@@ -23,8 +23,8 @@ func sameLines(t *testing.T, what string, got, want []string) {
 	}
 }
 
-// TestArgSlips pins the argument slips of fixed calls, kind by kind as slipcatch's SPEC §4 and
-// amendment A3 define them.
+// TestArgSlips pins the argument slips of fixed calls, kind by kind as the doc comment of
+// ArgSlips lists them.
 func TestArgSlips(t *testing.T) {
 	for _, c := range []struct {
 		args []string
@@ -79,7 +79,7 @@ func TestArgSlips(t *testing.T) {
 			`subcommand-typo 0 "build" → "bulid" | bulid -o out --tags=x --verbose --output bin`,
 			`subcommand-typo 0 "build" → "buidl" | buidl -o out --tags=x --verbose --output bin`,
 			// Both values are separate arguments; -o is short, so it has no flag-typo. bin is
-			// the last argument, so it has no missing-value slip (A6).
+			// the last argument, so it has no missing-value slip: nothing would take its place.
 			`missing-value 2 "out" → "" | build -o --tags=x --verbose --output bin`,
 			// No operand: build is the subcommand, out and bin are values.
 			`swap 0 "build -o" → "-o build" | -o build out --tags=x --verbose --output bin`,
@@ -210,8 +210,8 @@ func TestProtected(t *testing.T) {
 	}
 }
 
-// TestFileSlips pins the file slips of a fixed content, in file order, as slipcatch's SPEC §4
-// defines them.
+// TestFileSlips pins the file slips of a fixed content, in file order, as the doc comment of
+// FileSlips lists them.
 func TestFileSlips(t *testing.T) {
 	content := "a = [1, \"x\"]\nb = (c; d)\n"
 	var got []string

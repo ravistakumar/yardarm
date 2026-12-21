@@ -253,7 +253,7 @@ func ArgSlipProblems(run Runner, args []string, o Options) []string {
 
 // CheckArgSlips reports each of ArgSlipProblems as a test error, then logs one summary line:
 //
-//	yardtest: 15 argument slips of "check --max-bytes 4096 testdata/good.conf": 15 refused, 0 harmless, 7 fixes applied, 0 problems
+//	yardtest: 15 argument slips of "check --max-bytes 4096 testdata/good.conf": 15 refused, 0 harmless, 10 fixes applied, 0 problems
 //
 // When Options.Max chose among the slips, the line starts "yardtest: 8 of 15 argument slips of
 // "ARGS", seed 7:".
@@ -459,11 +459,15 @@ func FileSlipProblems(run Runner, args []string, path string, o Options) []strin
 
 // CheckFileSlips reports each of FileSlipProblems as a test error, then logs one summary line:
 //
-//	yardtest: 40 file slips of "testdata/good.conf": 36 refused, 4 harmless, 30 fixes applied, 0 problems
+//	yardtest: 33 file slips of "testdata/good.conf": 29 refused, 4 harmless, 17 fixes applied, 0 problems
 //
 // The line names the file as path gives it, or by its base name when path is absolute, such as
 // a copy in t.TempDir. When Options.Max chose among the slips, the line starts "yardtest: 20 of
-// 40 file slips of "PATH", seed 7:".
+// 33 file slips of "PATH", seed 7:".
+//
+// The check writes over the file at path, so give it a copy. Keep the copy's name short, since
+// the tool prints it in every finding: change to the temporary folder with t.Chdir and name the
+// file by its relative path. A long absolute path can take a line past 200 bytes.
 func CheckFileSlips(t testing.TB, run Runner, args []string, path string, o Options) {
 	t.Helper()
 	tl := fileSlipCheck(run, args, path, o)
@@ -718,7 +722,7 @@ func AdviceProblems(run Runner, args []string, path string, o Options) []string 
 
 // CheckAdvice reports each of AdviceProblems as a test error, then logs one summary line:
 //
-//	yardtest: advice for "check testdata/unknown-key.conf": 2 fixes applied, ends at exit 0, 0 problems
+//	yardtest: advice for "check testdata/several.conf": 5 fixes applied, ends at exit 0, 0 problems
 func CheckAdvice(t testing.TB, run Runner, args []string, path string, o Options) {
 	t.Helper()
 	a := adviceCheck(run, args, path, o)

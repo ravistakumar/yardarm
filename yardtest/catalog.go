@@ -23,7 +23,10 @@ import (
 //   - a code that is not a note whose ID holds one of the SuccessWords, such as "not-done": a
 //     refused, usage or could-not-tell last line names the ID of its first finding;
 //   - a refusal code (kind usage, input or conflict) whose finding template has none of the
-//     KindWords;
+//     KindWords, the words slipcatch looks for to tell what kind of error a message reports. So
+//     "file {path} exists already" is a problem and "unexpected file {path}: it exists already"
+//     is not. A test that accepts other words calls CatalogProblems and leaves out the lines
+//     it accepts;
 //   - a code whose line, rendered from its Example, is longer than yardarm.HeadBytes.
 //
 // The line is rendered as a report renders it, with the field "tool" set to the catalog's tool
@@ -63,7 +66,7 @@ func CatalogProblems(c *yardarm.Catalog) []string {
 
 // CheckCatalog reports each of CatalogProblems as a test error, then logs one summary line:
 //
-//	yardtest: catalog of "cfgcheck": 18 codes, 0 problems
+//	yardtest: catalog of "cfgcheck": 34 codes, 0 problems
 func CheckCatalog(t testing.TB, c *yardarm.Catalog) {
 	t.Helper()
 	ps := CatalogProblems(c)

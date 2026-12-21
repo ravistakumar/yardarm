@@ -241,8 +241,8 @@ func TestRunProblemsMustFail(t *testing.T) {
 			[]string{"stderr is empty, so the run has no last line"}},
 		{"a refused summary of the wrong form", tool("", "fake: refused: bad-key (exit 1)\n", 1)(nil),
 			[]string{"summary is not N finding(s); first: CODE"}},
-		// The form before the ruling of 2026-12-19 named the first finding's place; a place is
-		// input, and "done.conf" reads as a success.
+		// An earlier form of the last line named the first finding's place; a place is input,
+		// and "done.conf" reads as a success.
 		{"a refused last line that names a place", tool("", "fake: refused: 1 finding; first: bad-key at a.conf:3:1 (exit 1)\n", 1)(nil),
 			[]string{"the last line names a place after the code; it must end at the code"}},
 		{"a refused last line whose place reads as a success", tool("", "fake: refused: 1 finding; first: bad-key at done.conf:3 (exit 1)\n", 1)(nil),
@@ -279,7 +279,7 @@ func TestRunProblemsMustFail(t *testing.T) {
 			[]string{`the JSON report's status is "done", but its findings give "refused"`}},
 		{"a JSON finding of no kind", tool(`{"schema": 1, "status": "refused", "exit": 1, "last_line": "x: refused: 1 finding; first: bad (exit 1)", "findings": [{"kind": "oops", "code": "bad"}]}`, "", 1)(nil),
 			[]string{`finding 1 of the JSON report has kind "oops", which is not one of the kinds`}},
-		// The text form escapes control characters and bytes that are not UTF-8 (P5).
+		// The text form escapes control characters and bytes that are not UTF-8.
 		{"a raw escape on stderr", tool("", "x.conf:1: input: bad \x1b[2J value [bad]\nx: refused: 1 finding; first: bad (exit 1)\n", 1)(nil),
 			[]string{"stderr line 1 holds the raw control character U+001B"}},
 		{"invalid UTF-8 on stderr", tool("", "x.conf:1: input: bad \xff value [bad]\nx: refused: 1 finding; first: bad (exit 1)\n", 1)(nil),

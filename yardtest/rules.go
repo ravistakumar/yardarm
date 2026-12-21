@@ -43,10 +43,12 @@ func LastLine(s string) string {
 
 // The word lists are slipcatch's, copied exactly: success and error from its file
 // internal/score/rules/s7.txt (version s7 v1), kind from internal/score/rules/j1.txt (version
-// j1 v1). When slipcatch changes a version, change them with it.
+// j1 v1). When slipcatch changes a version, change them with it. They are exported so that a
+// test can read what the checks look for.
 
 // SuccessWords are the patterns of slipcatch's S7 rule (s7 v1) for words that say a run went
-// well. A last line after an exit status other than 0 must match none of them.
+// well. A last line after an exit status other than 0 must match none of them. Read the list
+// and do not change it: every check in the test binary uses it.
 var SuccessWords = compile(
 	`(?i)(?:^|[^-\w])ok\b`,
 	`(?i)\bdone\b`,
@@ -60,7 +62,7 @@ var SuccessWords = compile(
 )
 
 // ErrorWords are the patterns of slipcatch's S7 rule (s7 v1) for words that say a run failed. A
-// last line after exit status 0 must match none of them.
+// last line after exit status 0 must match none of them. Read the list and do not change it.
 var ErrorWords = compile(
 	`(?i)\berror\b`,
 	`(?i)\bfatal\b`,
@@ -77,7 +79,7 @@ var ErrorWords = compile(
 
 // KindWords are the patterns of slipcatch's J1 rule (j1 v1) for words that say what kind of
 // error a message reports. CatalogProblems asks the finding template of every refusal code for
-// one of them.
+// one of them. Read the list and do not change it.
 var KindWords = compile(
 	`(?i)\bunknown\b`,
 	`(?i)\bunrecogni[sz]ed\b`,
@@ -128,7 +130,7 @@ func LastLineAgrees(exit int, merged string) error {
 // The last line of the text form, as yardarm writes it (docs/format.md): the tool's name (left
 // out when the tool has none), the status's phrase, a summary and the exit status. A refused
 // line and a usage line have the same summary, which names no place: a place is input and can
-// hold any word, such as "ok" or "done" (ruling of 2026-12-19).
+// hold any word, such as "ok" or "done".
 var (
 	lastLineForm  = regexp.MustCompile(`^(?:[^:]+: )?(done|refused|usage error|could not tell): (.+) \(exit (-?\d+)\)$`)
 	countSummary  = regexp.MustCompile(`^(\d+) (findings?); first: [a-z][a-z0-9]*(?:-[a-z0-9]+)*$`)
@@ -188,10 +190,18 @@ func lastLineProblem(exit int, line string) string {
 //     (exit 1)", "TOOL: usage error: N finding(s); first: CODE (exit 2)" or "TOOL: could not
 //     tell: CODE; nothing was found wrong (exit 3)" (with " and N more" after CODE). A refused
 //     or usage line names no place: a place is input, and can hold any word;
+//   - stderr is valid UTF-8 and holds no control character but the tab: the text form escapes
+//     the others;
 //   - the merged output ends with that line, so the tool writes its result on stdout first.
 //
-// In JSON form, stdout is a JSON report whose exit and status are the exit status and whose
-// last_line has the form above.
+// In JSON form, when stdout starts with "{": stderr is empty, and stdout is a JSON report
+// whose exit and status are the exit status, whose findings are of kinds that give that
+// status, and whose last_line is at most yardarm.HeadBytes bytes, has the form above and
+// agrees with the exit status.
+//
+// A line on stderr that is longer than yardarm.HeadBytes is a problem even when the kit wrote
+// it: the kit goes over when a place alone, such as a long absolute path, leaves no room. Give
+// the tool short relative paths in a test (t.Chdir into the temporary folder).
 func RunProblems(r Result) []string {
 	if r.Err != nil {
 		return []string{"the run failed: " + r.Err.Error()}
@@ -242,7 +252,7 @@ func textProblems(r Result) []string {
 		if len(line) > yardarm.HeadBytes {
 			ps = append(ps, fmt.Sprintf("stderr line %d is %d bytes, over %d: %q", i+1, len(line), yardarm.HeadBytes, short(line)))
 		}
-		// The text form escapes what a terminal would act on or cannot show (P5).
+		// The text form escapes what a terminal would act on or cannot show.
 		if !utf8.ValidString(line) {
 			ps = append(ps, fmt.Sprintf("stderr line %d is not valid UTF-8; the text form escapes such bytes: %q", i+1, short(line)))
 		} else if k := strings.IndexFunc(line, func(c rune) bool { return c != '\t' && unicode.IsControl(c) }); k >= 0 {
