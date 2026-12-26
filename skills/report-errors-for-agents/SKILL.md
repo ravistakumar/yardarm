@@ -2,7 +2,7 @@
 name: report-errors-for-agents
 description: Adopts yardarm, a Go library, in a Go command-line tool or MCP server whose user is an agent, so that every run ends in one report - findings with a stable code, a place and the literal to write, lines of at most 200 bytes, a --json form, and exit statuses 0 done, 1 refused, 2 usage error, 3 could not tell - with yardtest checks that plant slips and try the advice. Use when someone asks to make a Go CLI's errors readable for agents, to give it stable error codes, exit codes or JSON output, to report flag errors with "did you mean", to add yardarm or yardtest, or to generate a codes page or an Agent Skill from a tool's errors. Skip it for one error code in a tool that already uses yardarm (use add-an-error-code), for a tool written in another language, for logging, and for fixing an error that some other tool printed.
 license: Apache-2.0
-compatibility: Needs Go 1.25 or later and a Go module for the tool. yardarm uses the standard library only. Tried on macOS with a clone of the repository and a replace line; go get from the network was not tried. No network is needed once the module is present.
+compatibility: Needs Go 1.25 or later and a Go module for the tool. yardarm uses the standard library only. Tried on macOS with a clone of the repository and a replace line; go get from the network was tried separately, on 2026-12-25. No network is needed once the module is present.
 metadata:
   project: yardarm
   version: "0.1.0"
@@ -279,6 +279,5 @@ cfgcheck: could not tell: size-limit; nothing was found wrong (exit 3)
 
 ## Untested
 
-`go get` of the module from the network (the trial used a clone and a `replace` line); Linux and
-Windows for this trial; a real agent reading the output of a tool adopted this way. Cobra and MCP
-have examples in the repository (`examples/cobra`, `examples/mcp`); this trial did not use them.
+Linux and Windows for this trial; a real agent reading the output of a tool adopted this way. Cobra
+and MCP have examples in the repository (`examples/cobra`, `examples/mcp`); this trial did not use them.

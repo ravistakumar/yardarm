@@ -226,7 +226,8 @@ Checked on 2026-12-21 with Go 1.27.0 on macOS (arm64):
   `go vet` passes there;
 - the outputs on these pages were pasted from runs of the code as it is, and run again to compare;
 - `make demo-check` passes: the demo prints its transcript byte for byte;
-- `make cobra` passes offline: the Cobra example's vet, tests and build;
+- `make cobra` passes offline: the Cobra example's vet, tests and build (with pflag 1.0.9 then; it
+  passed again with 1.1.0 on 2026-12-25);
 - `make links` finds no broken link or anchor in the Markdown files.
 
 CI, first green on 2026-12-21 ([run](https://github.com/ravistakumar/yardarm/actions/runs/50916014919)), runs `make check`, the demo
