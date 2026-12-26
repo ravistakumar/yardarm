@@ -42,7 +42,7 @@ The exit status comes from the report, never from Cobra.
 
 ## pflag's messages and the findings they become
 
-pflag v1.0.9 reports a parse error as a typed error. These messages are pinned by
+pflag v1.1.0 reports a parse error as a typed error. These messages are pinned by
 `TestPflagMessages` and `TestShorthands` against the real pflag, so a change in pflag fails the
 tests. Each finding below comes from a run of the program in [examples/cobra](../examples/cobra),
 built as `cfgcheck`.
@@ -53,10 +53,10 @@ built as `cfgcheck`.
 | `unknown shorthand flag: 'x' in -x` (also for `-hx`) | `unknown-flag`, with the flags |
 | `flag needs an argument: --max-bytes` | `missing-value` |
 | `flag needs an argument: 'n' in -n` | `missing-value` |
-| `invalid argument "ten" for "--max-bytes" flag: strconv.ParseInt: parsing "ten": invalid syntax` | `invalid-value`, with the kind of value the flag takes |
+| `invalid argument "ten" for "--max-bytes" flag: must be an integer` | `invalid-value`, with the kind of value the flag takes |
 | `invalid argument "--json" for "--max-bytes" flag: ...` | `missing-value`: pflag took the next flag as the value |
 | `invalid argument "" for "--max-bytes" flag: ...` | `missing-value` |
-| `invalid argument "maybe" for "-h, --help" flag: strconv.ParseBool: parsing "maybe": invalid syntax` | `invalid-value`, `true or false` |
+| `invalid argument "maybe" for "-h, --help" flag: must be true or false` | `invalid-value`, `true or false` |
 | `bad flag syntax: ---x` | `unknown-flag`, with the flags |
 
 From a run, in `examples/cobra`:

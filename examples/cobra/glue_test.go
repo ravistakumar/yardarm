@@ -125,7 +125,7 @@ func TestPflagMessages(t *testing.T) {
 		},
 		{
 			args:    []string{"--max-bytes", "ten", good},
-			message: `invalid argument "ten" for "--max-bytes" flag: strconv.ParseInt: parsing "ten": invalid syntax`,
+			message: `invalid argument "ten" for "--max-bytes" flag: must be an integer`,
 			typ:     &pflag.InvalidValueError{},
 			code:    "invalid-value",
 			fields:  map[string]any{"value": "ten", "flag": "--max-bytes", "expected": "a whole number"},
@@ -133,7 +133,7 @@ func TestPflagMessages(t *testing.T) {
 		},
 		{
 			args:    []string{"--max-bytes", "--json", good},
-			message: `invalid argument "--json" for "--max-bytes" flag: strconv.ParseInt: parsing "--json": invalid syntax`,
+			message: `invalid argument "--json" for "--max-bytes" flag: must be an integer`,
 			typ:     &pflag.InvalidValueError{},
 			code:    "missing-value",
 			fields:  map[string]any{"flag": "--max-bytes", "value": "N"},
@@ -141,7 +141,7 @@ func TestPflagMessages(t *testing.T) {
 		},
 		{
 			args:    []string{"--max-bytes=", good},
-			message: `invalid argument "" for "--max-bytes" flag: strconv.ParseInt: parsing "": invalid syntax`,
+			message: `invalid argument "" for "--max-bytes" flag: must be an integer`,
 			typ:     &pflag.InvalidValueError{},
 			code:    "missing-value",
 			fields:  map[string]any{"flag": "--max-bytes", "value": "N"},
@@ -149,7 +149,7 @@ func TestPflagMessages(t *testing.T) {
 		},
 		{
 			args:    []string{"--help=maybe", good},
-			message: `invalid argument "maybe" for "-h, --help" flag: strconv.ParseBool: parsing "maybe": invalid syntax`,
+			message: `invalid argument "maybe" for "-h, --help" flag: must be true or false`,
 			typ:     &pflag.InvalidValueError{},
 			code:    "invalid-value",
 			fields:  map[string]any{"value": "maybe", "flag": "--help", "expected": "true or false"},
@@ -222,21 +222,21 @@ func TestShorthands(t *testing.T) {
 		},
 		{
 			args:    []string{"-v", "-n", "ten"},
-			message: `invalid argument "ten" for "-n, --count" flag: strconv.ParseInt: parsing "ten": invalid syntax`,
+			message: `invalid argument "ten" for "-n, --count" flag: must be an integer`,
 			code:    "invalid-value",
 			fields:  map[string]any{"value": "ten", "flag": "-n", "expected": "a whole number"},
 			arg:     4,
 		},
 		{
 			args:    []string{"-n=ten"},
-			message: `invalid argument "ten" for "-n, --count" flag: strconv.ParseInt: parsing "ten": invalid syntax`,
+			message: `invalid argument "ten" for "-n, --count" flag: must be an integer`,
 			code:    "invalid-value",
 			fields:  map[string]any{"value": "ten", "flag": "-n", "expected": "a whole number"},
 			arg:     3,
 		},
 		{
 			args:    []string{"--count", "ten"},
-			message: `invalid argument "ten" for "-n, --count" flag: strconv.ParseInt: parsing "ten": invalid syntax`,
+			message: `invalid argument "ten" for "-n, --count" flag: must be an integer`,
 			code:    "invalid-value",
 			fields:  map[string]any{"value": "ten", "flag": "--count", "expected": "a whole number"},
 			arg:     3,
