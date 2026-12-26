@@ -6,7 +6,8 @@ Install: `go get github.com/ravistakumar/yardarm` (Go 1.25 or later). Use: decla
 
 ## Docs
 
-- [README](https://raw.githubusercontent.com/ravistakumar/yardarm/main/README.md): what it is, a tool with one code, the exit statuses, status
+- [README](https://raw.githubusercontent.com/ravistakumar/yardarm/main/README.md): what it is, a small tool to build and run, how it works, status
+- [Measured](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/measured.md): what was run, on what, and what has not been run
 - [Format](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/format.md): the finding line, the cut line, the last line, the JSON form, kinds and statuses, templates, places and the literal to write
 - [Design](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/design.md): the rules and why each exists
 - [Testing](https://raw.githubusercontent.com/ravistakumar/yardarm/main/docs/testing.md): yardtest, its checks and their summary lines

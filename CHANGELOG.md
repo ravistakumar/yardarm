@@ -13,6 +13,8 @@ Go 1.25 or later.
 
 ### Added
 
+- **A 33 second film** of the whole flow at the top of a shorter README (`docs/film.gif`,
+  `docs/film.mp4`); the details moved to pages in `docs/`.
 - **The report** (package `yardarm`): one `Report` per run, finished by `Finish` or `Run` as text
   on stderr or as JSON on stdout, returning the exit status. Four statuses: 0 done, 1 refused,
   2 usage error, 3 could not tell. The status comes from the findings' kinds (a closed list of

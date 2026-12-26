@@ -11,7 +11,7 @@ yardtest's checks should also score well in slipcatch. This page says what the t
 they differ, and why. The rule versions named here (`s7 v1`, `j1 v1`, `suggestions v1`,
 `places v1`) are those of slipcatch's v0.1 rule files, which its page on scores lists. The two are
 separate programs: yardarm does not import slipcatch, and slipcatch has not scored the example tool
-(see the README's "Not run yet").
+(see [Not run yet](measured.md#not-run-yet)).
 
 ## What they share
 

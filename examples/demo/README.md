@@ -1,5 +1,7 @@
 # Demo: what an agent sees
 
+![The demo in a terminal: a slip on the command line and in a file, before and after](../../docs/demo.gif)
+
 `run.sh` shows what an agent sees from a command-line tool built with yardarm. The tool is
 [cfgcheck](../cfgcheck), the example in this repository, built from this checkout. Its output is in
 [transcript.txt](transcript.txt), and [docs/demo.gif](../../docs/demo.gif) is drawn from that transcript.
