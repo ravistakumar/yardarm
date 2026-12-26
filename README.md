@@ -52,8 +52,8 @@ parses no flags itself, so it works beside `flag`, Cobra or anything else. It is
 a logging framework or a checker of other tools' messages:
 [what yardarm does not do](docs/design.md#what-yardarm-does-not-do) has the list.
 
-> Status: v0.1, not released yet. It is tested on macOS; nothing has run on Linux yet, and no
-> agent or MCP client has used it. See [Status](#status) for what is verified and what is not.
+> Status: v0.1, not released yet. It is tested on macOS by hand and on
+> macOS and Linux in CI; no agent or MCP client has used it. See [Status](#status) for what is verified and what is not.
 
 ## A tool with one code
 
@@ -223,11 +223,17 @@ Checked on 2026-12-21 with Go 1.27.0 on macOS (arm64):
 - the tests also pass with Go 1.26.5, and with `GOEXPERIMENT=nojsonv2`, which builds the older
   `encoding/json` code that Go 1.25 and 1.26 use;
 - the kit, yardtest, the examples and their tests compile for Linux (amd64 and arm64), and
-  `go vet` passes there; nothing has run on Linux;
+  `go vet` passes there;
 - the outputs on these pages were pasted from runs of the code as it is, and run again to compare;
 - `make demo-check` passes: the demo prints its transcript byte for byte;
 - `make cobra` passes offline: the Cobra example's vet, tests and build;
 - `make links` finds no broken link or anchor in the Markdown files.
+
+CI, first green on 2026-12-21 ([run](https://github.com/ravistakumar/yardarm/actions/runs/50916014919)), runs `make check`, the demo
+transcript and the link check on Linux and macOS; the tests with the race detector under Go 1.25.0,
+the oldest Go that `go.mod` allows, on Linux; the Cobra example; and `make vulncheck`'s two
+govulncheck commands. On 2026-12-25 `go get github.com/ravistakumar/yardarm` fetched the module
+into an empty one, and a program that imports it ran.
 
 What has not been run is under [Not run yet](#not-run-yet).
 
@@ -262,13 +268,9 @@ one tool's numbers on its own test files, not a benchmark.
 
 ## Not run yet
 
-- **The GitHub workflows.** CI (Linux and macOS), the oldest-Go job and the release workflow had
-  not run when this was written, before the repository's first push.
-- **Linux, and Go 1.25.** The oldest Go that `go.mod` allows is 1.25.0. The runs behind these pages
-  used Go 1.27.0 and 1.26.5 on macOS; for Linux the code was compiled and vetted, not run.
-- **Installing from the network.** `go get`, the pages on pkg.go.dev and `npx skills add` need the
-  public repository; none was tried. The skills' trial tool used a clone and a `replace` line.
-- **`make vulncheck`.** govulncheck needs the network, which these runs did not have.
+- **The release workflow.** There is no tag yet, so it has never run.
+- **The skills' install line.** `npx skills add` was not tried. The skills' trial tool used a clone
+  and a `replace` line.
 - **A real MCP client.** The MCP example is tested with lines written from the specification; no
   agent host or SDK has talked to it ([docs/mcp.md](docs/mcp.md)).
 - **slipcatch on cfgcheck.** yardtest plants slipcatch's kinds of slip and uses its word lists
